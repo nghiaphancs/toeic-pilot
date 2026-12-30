@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import {
   Database,
   FileText,
@@ -13,6 +11,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { streamTutorChat } from "@/lib/api";
@@ -180,13 +179,13 @@ export default function TutorPage() {
 
                 <div
                   className={cn(
-                    "max-w-[82%] rounded-[10px] border px-4 py-3 text-sm leading-relaxed",
+                    "min-w-0 max-w-[88%] rounded-[10px] border px-4 py-3 text-sm leading-relaxed",
                     isUser
                       ? "border-border bg-subtle/80 text-slate-900"
                       : "border-teal-200/80 bg-ai-soft/45 text-slate-900"
                   )}
                 >
-                  <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold text-slate-500">
+                  <div className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold text-slate-500">
                     <span className={isUser ? "text-slate-600" : "text-ai"}>
                       {isUser ? "Bạn" : "AI Tutor"}
                     </span>
@@ -199,9 +198,7 @@ export default function TutorPage() {
                     isUser ? (
                       <p className="whitespace-pre-wrap">{m.content}</p>
                     ) : (
-                      <div className="space-y-2 [&_code]:rounded [&_code]:bg-surface [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5">
-                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
-                      </div>
+                      <MarkdownRenderer content={m.content} />
                     )
                   ) : (
                     <span className="inline-flex items-center gap-1.5 text-xs text-ai">
