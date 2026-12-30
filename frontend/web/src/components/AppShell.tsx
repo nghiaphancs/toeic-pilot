@@ -18,10 +18,9 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { logoutUser } from "@/lib/api";
-import { clearAuthSession, useAuthSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -35,15 +34,12 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const session = useAuthSession();
+  const { session, user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleLogout = async () => {
-    if (session?.refreshToken) {
-      await logoutUser(session.refreshToken);
-    }
-    clearAuthSession();
+    await logout();
   };
 
   const renderNavLinks = (isCollapsed: boolean, onNavigate?: () => void) => (
@@ -139,19 +135,26 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             ) : (
               <>
-                <div className="rounded-lg border border-border bg-canvas px-3 py-2.5">
+                <Link
+                  href={session ? "/profile" : "/login"}
+                  className="block rounded-lg border border-border bg-canvas px-3 py-2.5 transition-colors hover:border-primary/50"
+                >
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-900">
                     <span className="truncate">
-                      {session?.user.fullName || session?.user.email || "Mục tiêu TOEIC"}
+                      {user?.fullName || user?.email || "Mục tiêu TOEIC"}
                     </span>
                     <span className="tabular-nums shrink-0 text-primary">
-                      {session?.user.targetToeicScore ? `${session.user.targetToeicScore}+` : "750+"}
+                      {user?.targetToeicScore ? `${user.targetToeicScore}+` : "750+"}
                     </span>
                   </div>
                   <p className="mt-0.5 truncate text-[11px] text-slate-500">
-                    {session ? session.user.email : "Chế độ khách · Study Studio"}
+                    {user
+                      ? user.emailVerified
+                        ? "Đã xác thực · Mở hồ sơ"
+                        : "Chưa xác thực · Mở hồ sơ"
+                      : "Chế độ khách · Study Studio"}
                   </p>
-                </div>
+                </Link>
 
                 {session ? (
                   <button

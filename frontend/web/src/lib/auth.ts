@@ -24,6 +24,14 @@ export function saveAuthSession(resp: AuthResponse): StoredAuthSession {
   return session;
 }
 
+export function updateStoredUser(user: AuthUser): void {
+  const current = loadAuthSession();
+  if (!current || typeof window === "undefined") return;
+  const next: StoredAuthSession = { ...current, user };
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  window.dispatchEvent(new Event("toeic-auth-change"));
+}
+
 export function loadAuthSession(): StoredAuthSession | null {
   if (typeof window === "undefined") return null;
   try {
@@ -58,4 +66,3 @@ export function useAuthSession(): StoredAuthSession | null {
 
   return session;
 }
-

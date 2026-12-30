@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   BookOpen,
+  Clock,
   Eye,
   EyeOff,
   Layers,
@@ -13,18 +14,30 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/components/AuthProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { loginUser } from "@/lib/api";
-import { saveAuthSession } from "@/lib/auth";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { isAuthenticated, isLoading, setSessionFromAuth } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [coldStartNotice, setColdStartNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isLoading && isAuthenticated) {
+      const next =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("next")
+          : null;
+      router.replace(next && next.startsWith("/") ? next : "/dashboard");
+    }
+  }, [isAuthenticated, isLoading, router]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -35,19 +48,28 @@ export default function LoginPage() {
     }
 
     setSubmitting(true);
+    setColdStartNotice(false);
+    const coldTimer = window.setTimeout(() => setColdStartNotice(true), 4500);
+
     try {
       const resp = await loginUser({ email: email.trim(), password });
-      saveAuthSession(resp);
+      setSessionFromAuth(resp);
       toast.success(`Chào mừng trở lại, ${resp.user.fullName || resp.user.email}!`);
-      router.push("/dashboard");
+      const next =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("next")
+          : null;
+      router.push(next && next.startsWith("/") ? next : "/dashboard");
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Không thể đăng nhập. Hãy kiểm tra lại email/mật khẩu hoặc kết nối backend."
+          : "Không thể đăng nhập. Vui lòng kiểm tra kết nối máy chủ."
       );
     } finally {
+      window.clearTimeout(coldTimer);
       setSubmitting(false);
+      setColdStartNotice(false);
     }
   };
 
@@ -81,6 +103,13 @@ export default function LoginPage() {
           {error && (
             <div className="mt-5 rounded-lg border border-red-200 bg-wrong-soft/80 px-3.5 py-2.5 text-sm text-wrong">
               {error}
+            </div>
+          )}
+
+          {coldStartNotice && (
+            <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-warning-soft/80 px-3.5 py-2.5 text-xs text-warning">
+              <Clock className="h-4 w-4 shrink-0" />
+              <span>Máy chủ Render Free đang khởi động (~25–40 giây), vui lòng giữ nguyên trang...</span>
             </div>
           )}
 
@@ -148,7 +177,10 @@ export default function LoginPage() {
             </div>
             <div>
               Muốn xem thử trước?{" "}
-              <Link href="/dashboard" className="font-medium text-slate-800 underline underline-offset-4 hover:text-primary">
+              <Link
+                href="/dashboard"
+                className="font-medium text-slate-800 underline underline-offset-4 hover:text-primary"
+              >
                 Vào Dashboard chế độ khách
               </Link>
             </div>
@@ -156,7 +188,7 @@ export default function LoginPage() {
         </div>
 
         <p className="text-xs text-slate-400">
-          Xác thực bảo mật JWT RS256 qua TOEIC Pilot Identity Service.
+          Xác thực bảo mật JWT RS256 kèm tự động xoay vòng Refresh Token.
         </p>
       </div>
 
@@ -177,7 +209,7 @@ export default function LoginPage() {
               {
                 icon: BookOpen,
                 title: "Exam Player Split-Pane",
-                desc: "Chấm điểm tự động thang 5–495 kèm phân tích lỗi từng câu.",
+                desc: "46 câu chính thức ETS Listening & Reading kèm Audio đa giọng đọc.",
               },
               {
                 icon: Layers,
@@ -212,4 +244,3 @@ export default function LoginPage() {
     </div>
   );
 }
-
