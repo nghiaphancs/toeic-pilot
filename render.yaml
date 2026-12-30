@@ -1,0 +1,157 @@
+# Render Blueprint for TOEIC Pilot (5 Backend Services)
+# Connects to Neon PostgreSQL (4 DBs), Upstash Redis (TLS), and Groq API.
+# Deploy via Render Dashboard -> Blueprints -> Connect repo `nghiaphancs/toeic-pilot`.
+# Secret values marked `sync: false` will be prompted securely in Render Dashboard.
+
+services:
+  - type: web
+    name: toeic-api-gateway
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend/api-gateway
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: GATEWAY_PORT
+        value: "8080"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xmx256m -Xms64m -XX:MaxMetaspaceSize=128m"
+      - key: REDIS_HOST
+        value: welcome-piranha-244221.upstash.io
+      - key: REDIS_PORT
+        value: "6379"
+      - key: REDIS_PASSWORD
+        sync: false
+      - key: SPRING_DATA_REDIS_SSL_ENABLED
+        value: "true"
+      - key: IDENTITY_SERVICE_URL
+        value: https://toeic-identity-service.onrender.com
+      - key: LEARNING_SERVICE_URL
+        value: https://toeic-learning-service.onrender.com
+      - key: ASSESSMENT_SERVICE_URL
+        value: https://toeic-assessment-service.onrender.com
+      - key: AI_SERVICE_URL
+        value: https://toeic-ai-api.onrender.com
+      - key: CORS_ALLOWED_ORIGIN
+        sync: false
+
+  - type: web
+    name: toeic-identity-service
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend/identity-service
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: PORT
+        value: "8081"
+      - key: IDENTITY_PORT
+        value: "8081"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xmx256m -Xms64m -XX:MaxMetaspaceSize=128m"
+      - key: DB_HOST
+        value: ep-square-snow-bs9p7gud-pooler.c-7.ap-southeast-1.aws.neon.tech
+      - key: DB_PORT
+        value: "5432"
+      - key: IDENTITY_DB_NAME
+        value: "identity_db?sslmode=require"
+      - key: IDENTITY_DB_USER
+        value: neondb_owner
+      - key: IDENTITY_DB_PASSWORD
+        sync: false
+      - key: JWT_ISSUER
+        sync: false
+
+  - type: web
+    name: toeic-learning-service
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend/learning-service
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: PORT
+        value: "8082"
+      - key: LEARNING_PORT
+        value: "8082"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xmx256m -Xms64m -XX:MaxMetaspaceSize=128m"
+      - key: DB_HOST
+        value: ep-square-snow-bs9p7gud-pooler.c-7.ap-southeast-1.aws.neon.tech
+      - key: DB_PORT
+        value: "5432"
+      - key: LEARNING_DB_NAME
+        value: "learning_db?sslmode=require"
+      - key: LEARNING_DB_USER
+        value: neondb_owner
+      - key: LEARNING_DB_PASSWORD
+        sync: false
+      - key: INTERNAL_SERVICE_SECRET
+        generateValue: true
+
+  - type: web
+    name: toeic-assessment-service
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend/assessment-service
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: PORT
+        value: "8083"
+      - key: ASSESSMENT_PORT
+        value: "8083"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xmx256m -Xms64m -XX:MaxMetaspaceSize=128m"
+      - key: DB_HOST
+        value: ep-square-snow-bs9p7gud-pooler.c-7.ap-southeast-1.aws.neon.tech
+      - key: DB_PORT
+        value: "5432"
+      - key: ASSESSMENT_DB_NAME
+        value: "assessment_db?sslmode=require"
+      - key: ASSESSMENT_DB_USER
+        value: neondb_owner
+      - key: ASSESSMENT_DB_PASSWORD
+        sync: false
+      - key: APP_OUTBOX_ENABLED
+        value: "false"
+
+  - type: web
+    name: toeic-ai-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: ai/ai-service
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8084"
+      - key: APP_ENV
+        value: production
+      - key: STORAGE_PROVIDER
+        value: local
+      - key: LOCAL_STORAGE_PATH
+        value: /tmp/toeic-documents
+      - key: AI_DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: LLM_PROVIDER
+        value: groq
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_CHAT_MODEL
+        value: openai/gpt-oss-20b
+      - key: LLM_QUIZ_MODEL
+        value: openai/gpt-oss-120b
+      - key: INTERNAL_SERVICE_SECRET
+        sync: false
