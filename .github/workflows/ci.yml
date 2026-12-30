@@ -151,3 +151,59 @@ jobs:
           npm install
           npx tsc --noEmit
           npm run build
+
+  deploy-render:
+    needs: [detect-changes, validate-infra, test-java-services, test-ai-service, build-web]
+    if: |
+      always() &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
+      (
+        needs.detect-changes.outputs.gateway == 'true' ||
+        needs.detect-changes.outputs.identity == 'true' ||
+        needs.detect-changes.outputs.learning == 'true' ||
+        needs.detect-changes.outputs.assessment == 'true' ||
+        needs.detect-changes.outputs.ai == 'true'
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploys for changed backend services
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          CHANGED_GATEWAY: ${{ needs.detect-changes.outputs.gateway }}
+          CHANGED_IDENTITY: ${{ needs.detect-changes.outputs.identity }}
+          CHANGED_LEARNING: ${{ needs.detect-changes.outputs.learning }}
+          CHANGED_ASSESSMENT: ${{ needs.detect-changes.outputs.assessment }}
+          CHANGED_AI: ${{ needs.detect-changes.outputs.ai }}
+        run: |
+          if [ -z "$RENDER_API_KEY" ]; then
+            echo "::warning::RENDER_API_KEY secret is not configured in GitHub Actions. Skipping Render deploy."
+            exit 0
+          fi
+
+          trigger_deploy() {
+            local name="$1"
+            local service_id="$2"
+            echo "Triggering Render deploy for ${name} (${service_id})..."
+            http_code=$(curl -sS -o /tmp/render_resp.json -w "%{http_code}" \
+              -X POST "https://api.render.com/v1/services/${service_id}/deploys" \
+              -H "Authorization: Bearer ${RENDER_API_KEY}" \
+              -H "Content-Type: application/json" \
+              -H "Accept: application/json" \
+              -d '{"clearCache":"do_not_clear"}')
+            cat /tmp/render_resp.json
+            echo ""
+            if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 300 ]; then
+              echo "::error::Failed to trigger Render deploy for ${name} (HTTP ${http_code})"
+              exit 1
+            fi
+          }
+
+          [ "$CHANGED_IDENTITY" = "true" ] && trigger_deploy "toeic-identity-service" "srv-dcqdjtnlk1mc73au70vg"
+          [ "$CHANGED_LEARNING" = "true" ] && trigger_deploy "toeic-learning-service" "srv-dcqdjv59el5s738n8ic0"
+          [ "$CHANGED_ASSESSMENT" = "true" ] && trigger_deploy "toeic-assessment-service" "srv-dcqdjvt9el5s738n8kvg"
+          [ "$CHANGED_AI" = "true" ] && trigger_deploy "toeic-ai-api" "srv-dcqdk0h42hec73bcrt8g"
+          [ "$CHANGED_GATEWAY" = "true" ] && trigger_deploy "toeic-api-gateway" "srv-dcqdk1brjlhs7381a4k0"
+          echo "All changed backend services triggered on Render."
