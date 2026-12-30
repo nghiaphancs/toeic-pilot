@@ -1,0 +1,67 @@
+{
+  "version": "1.0",
+  "rag_cases": [
+    {
+      "id": "rag-01",
+      "query": "adverb modifying passive verb in TOEIC Part 5",
+      "expected_source_ref": "doc:grammar:c0",
+      "corpus": [
+        { "source_ref": "doc:grammar:c0", "content": "In TOEIC Part 5 word form questions, an adverb modifies a passive verb such as 'be fulfilled efficiently'." },
+        { "source_ref": "doc:grammar:c1", "content": "Use 'by' for a deadline and 'until' for a continuous action up to a point in time." },
+        { "source_ref": "doc:grammar:c2", "content": "Part 2 indirect answers often avoid yes or no and provide context instead." }
+      ]
+    },
+    {
+      "id": "rag-02",
+      "query": "difference between by and until deadline preposition",
+      "expected_source_ref": "doc:grammar:c1",
+      "corpus": [
+        { "source_ref": "doc:grammar:c0", "content": "Adjectives modify nouns while adverbs modify verbs, adjectives, or other adverbs." },
+        { "source_ref": "doc:grammar:c1", "content": "Use 'by' to indicate a deadline (submit by Friday) and 'until' for a continuous state." },
+        { "source_ref": "doc:grammar:c3", "content": "Despite and In spite of are prepositions followed by a noun phrase or gerund." }
+      ]
+    },
+    {
+      "id": "rag-03",
+      "query": "despite versus although clause preposition rule",
+      "expected_source_ref": "doc:grammar:c3",
+      "corpus": [
+        { "source_ref": "doc:grammar:c2", "content": "Modal verbs like will, must, and should are followed by a bare infinitive." },
+        { "source_ref": "doc:grammar:c3", "content": "Although and Even though introduce a clause (S+V), whereas Despite takes a noun phrase." },
+        { "source_ref": "doc:grammar:c4", "content": "Part 7 inference questions require combining two clues across paragraphs." }
+      ]
+    },
+    {
+      "id": "rag-04",
+      "query": "Part 7 inference strategy combining clues",
+      "expected_source_ref": "doc:grammar:c4",
+      "corpus": [
+        { "source_ref": "doc:grammar:c1", "content": "Subject-verb agreement ignores intervening prepositional phrases." },
+        { "source_ref": "doc:grammar:c4", "content": "In TOEIC Part 7 inference questions, eliminate extreme choices and cross-check dates and roles across passages." },
+        { "source_ref": "doc:grammar:c5", "content": "SM-2 spaced repetition schedules harder cards sooner and easier cards further apart." }
+      ]
+    }
+  ],
+  "citation_cases": [
+    {
+      "id": "cit-01",
+      "answer": "Choose an adverb here [doc:grammar:c0] and ignore [doc:hallucinated:c99].",
+      "valid_refs": ["doc:grammar:c0"],
+      "expected_accepted": ["doc:grammar:c0"],
+      "must_strip": "[doc:hallucinated:c99]"
+    },
+    {
+      "id": "cit-02",
+      "answer": "Use 'by' for deadlines [doc:grammar:c1] as shown in [doc:fake:c0].",
+      "valid_refs": ["doc:grammar:c1"],
+      "expected_accepted": ["doc:grammar:c1"],
+      "must_strip": "[doc:fake:c0]"
+    }
+  ],
+  "quiz_cases": [
+    { "id": "quiz-01", "toeic_part": 5, "target_skill_tags": ["part5.word_form"], "question_count": 1 },
+    { "id": "quiz-02", "toeic_part": 5, "target_skill_tags": ["part5.preposition"], "question_count": 1 },
+    { "id": "quiz-03", "toeic_part": 6, "target_skill_tags": ["part6.sentence_insertion"], "question_count": 1 }
+  ]
+}
+

@@ -1,4 +1,4 @@
-.PHONY: config infra-up up down logs tools-up obs-up test-ai
+.PHONY: config infra-up up down logs tools-up obs-up test-ai eval-ai k6-smoke k6-load
 
 config:
 	docker compose config
@@ -23,4 +23,13 @@ logs:
 
 test-ai:
 	cd ai/ai-service && pytest -q
+
+eval-ai:
+	cd ai/ai-service && python eval/run_eval.py
+
+k6-smoke:
+	k6 run performance-tests/k6_smoke.js
+
+k6-load:
+	k6 run performance-tests/k6_load.js
 
