@@ -5,6 +5,10 @@ import com.toeicpilot.identity.api.dto.AuthDtos.LoginRequest;
 import com.toeicpilot.identity.api.dto.AuthDtos.LogoutRequest;
 import com.toeicpilot.identity.api.dto.AuthDtos.RefreshRequest;
 import com.toeicpilot.identity.api.dto.AuthDtos.RegisterRequest;
+import com.toeicpilot.identity.api.dto.AuthDtos.ResendVerificationRequest;
+import com.toeicpilot.identity.api.dto.AuthDtos.UserProfileResponse;
+import com.toeicpilot.identity.api.dto.AuthDtos.VerificationDispatchResponse;
+import com.toeicpilot.identity.api.dto.AuthDtos.VerifyEmailRequest;
 import com.toeicpilot.identity.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -44,5 +48,16 @@ public class AuthController {
         authService.logout(request.refreshToken());
         return ResponseEntity.noContent().build();
     }
-}
 
+    @PostMapping("/verify-email")
+    public ResponseEntity<UserProfileResponse> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+        return ResponseEntity.ok(authService.verifyEmail(request.email(), request.code()));
+    }
+
+    @PostMapping("/resend-verification")
+    public ResponseEntity<VerificationDispatchResponse> resendVerification(
+        @Valid @RequestBody ResendVerificationRequest request
+    ) {
+        return ResponseEntity.ok(authService.resendVerification(request.email()));
+    }
+}

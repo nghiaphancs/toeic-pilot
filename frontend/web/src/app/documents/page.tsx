@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
+import { useAuth } from "@/components/AuthProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,6 +25,8 @@ interface UploadedDocItem {
 }
 
 export default function DocumentsPage() {
+  const { user } = useAuth();
+  const activeUserId = user?.id ?? "demo-learner-1";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -48,7 +51,7 @@ export default function DocumentsPage() {
     if (!file || uploading) return;
     setUploading(true);
     try {
-      const res = await uploadRagDocument("demo-learner-1", file);
+      const res = await uploadRagDocument(activeUserId, file);
       const item: UploadedDocItem = {
         filename: String(res.filename ?? file.name),
         chunkCount: Number(res.chunk_count ?? 0),
@@ -74,7 +77,7 @@ export default function DocumentsPage() {
     setSearching(true);
     setHasSearched(true);
     try {
-      const res = await searchRagDocuments("demo-learner-1", query.trim());
+      const res = await searchRagDocuments(activeUserId, query.trim());
       setSearchResults((res.results as Array<Record<string, unknown>>) || []);
     } catch (err) {
       toast.error("Tìm kiếm thất bại", {

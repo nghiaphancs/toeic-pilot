@@ -20,6 +20,7 @@ import {
   Tooltip,
 } from "recharts";
 import { AppShell } from "@/components/AppShell";
+import { useAuth } from "@/components/AuthProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -71,12 +72,30 @@ const WEAKNESSES = [
 ];
 
 export default function DashboardPage() {
+  const { user } = useAuth();
+  const targetScore = user?.targetToeicScore || 750;
+  const progressToTarget = Math.min(100, Math.round((640 / targetScore) * 100));
+
   return (
     <AppShell>
+      {/* Email verification reminder */}
+      {user && !user.emailVerified && (
+        <div className="mb-5 flex flex-col items-start justify-between gap-2 rounded-[10px] border border-amber-200 bg-warning-soft/70 px-4 py-3 text-xs text-amber-950 sm:flex-row sm:items-center">
+          <span>
+            Email <strong>{user.email}</strong> chưa được xác thực. Hãy nhập mã OTP gửi qua Resend để hoàn tất bảo mật tài khoản.
+          </span>
+          <Button size="sm" variant="outline" asChild>
+            <Link href={`/verify-email?email=${encodeURIComponent(user.email)}`}>Xác thực ngay</Link>
+          </Button>
+        </div>
+      )}
+
       {/* Page Header */}
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-slate-950">Learner Dashboard</h1>
+          <h1 className="text-[28px] font-bold tracking-tight text-slate-950">
+            {user?.fullName ? `Chào ${user.fullName}` : "Learner Dashboard"}
+          </h1>
           <p className="mt-1 text-sm text-slate-600">
             Theo dõi điểm dự đoán, kỹ năng yếu theo Mastery Engine và lịch ôn thẻ SM-2 hôm nay.
           </p>
@@ -84,7 +103,7 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <Badge variant="default" className="gap-1.5 px-3 py-1 text-xs">
             <Target className="h-3.5 w-3.5" />
-            Mục tiêu: 750+
+            Mục tiêu: {targetScore}+
           </Badge>
           <Button asChild>
             <Link href="/exam">
@@ -113,10 +132,12 @@ export default function DashboardPage() {
             </div>
             <div className="mt-3 space-y-1.5">
               <div className="flex justify-between text-xs text-slate-500">
-                <span>Tiến độ tới 750</span>
-                <span className="tabular-nums font-semibold text-slate-700">85%</span>
+                <span>Tiến độ tới {targetScore}</span>
+                <span className="tabular-nums font-semibold text-slate-700">
+                  {progressToTarget}%
+                </span>
               </div>
-              <Progress value={85} />
+              <Progress value={progressToTarget} />
             </div>
           </CardContent>
         </Card>

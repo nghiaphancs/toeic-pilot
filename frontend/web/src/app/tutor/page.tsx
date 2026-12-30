@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Clock,
   Database,
   FileText,
   Loader2,
   Send,
   Sparkles,
+  Trash2,
   User,
   Wrench,
 } from "lucide-react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
+import { useAuth } from "@/components/AuthProvider";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,33 +29,161 @@ interface ChatMessage {
   intent?: string;
 }
 
+const WELCOME_MESSAGE: ChatMessage = {
+  role: "assistant",
+  content:
+    "Xin chào! Mình là **TOEIC Pilot AI Tutor** (Groq + Hybrid RAG). Bạn muốn giải thích câu hỏi nào, tra cứu tài liệu cá nhân hay phân tích điểm yếu theo Mastery Engine?",
+};
+
 const SUGGESTED_PROMPTS = [
   "Giải thích bẫy Word Form thường gặp ở Part 5",
   "Phân biệt nhanh While, During và Meanwhile trong TOEIC",
   "Lên lộ trình ôn 2 tuần để tăng điểm Reading từ 305 lên 380+",
 ];
 
+const GUEST_CACHE_KEY = "toeic_pilot_guest_tutor_chat_v1";
+const GUEST_INACTIVITY_MS = 15 * 60 * 1000; // 15 minutes
+
+interface GuestChatCache {
+  messages: ChatMessage[];
+  lastActivityAt: number;
+}
+
+function readGuestCache(): GuestChatCache | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(GUEST_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as GuestChatCache;
+    if (!Array.isArray(parsed.messages) || typeof parsed.lastActivityAt !== "number") {
+      window.localStorage.removeItem(GUEST_CACHE_KEY);
+      return null;
+    }
+    if (Date.now() - parsed.lastActivityAt >= GUEST_INACTIVITY_MS) {
+      window.localStorage.removeItem(GUEST_CACHE_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeGuestCache(messages: ChatMessage[], lastActivityAt: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      GUEST_CACHE_KEY,
+      JSON.stringify({ messages, lastActivityAt } satisfies GuestChatCache)
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function clearGuestCache(): void {
+  if (typeof window !== "undefined") {
+    window.localStorage.removeItem(GUEST_CACHE_KEY);
+  }
+}
+
 export default function TutorPage() {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: "assistant",
-      content:
-        "Xin chào! Mình là **TOEIC Pilot AI Tutor** (Groq + Hybrid RAG). Bạn muốn giải thích câu hỏi nào, tra cứu tài liệu cá nhân hay phân tích điểm yếu theo Mastery Engine?",
-    },
-  ]);
+  const { user, isAuthenticated, isLoading } = useAuth();
+  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
   const [input, setInput] = useState("");
   const [useRag, setUseRag] = useState(true);
   const [loading, setLoading] = useState(false);
   const [statusTrace, setStatusTrace] = useState<string>("");
+  const [guestLastActivity, setGuestLastActivity] = useState<number | null>(null);
+  const [guestMinutesLeft, setGuestMinutesLeft] = useState<number>(15);
+  const [cacheHydrated, setCacheHydrated] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const isGuest = !isLoading && !isAuthenticated;
+
+  // Hydrate guest chat cache on mount
+  useEffect(() => {
+    if (isLoading) return;
+    if (!isAuthenticated) {
+      const cached = readGuestCache();
+      if (cached && cached.messages.length > 0) {
+        setMessages(cached.messages);
+        setGuestLastActivity(cached.lastActivityAt);
+        const remaining = Math.max(
+          1,
+          Math.ceil((GUEST_INACTIVITY_MS - (Date.now() - cached.lastActivityAt)) / 60000)
+        );
+        setGuestMinutesLeft(remaining);
+      } else {
+        setGuestLastActivity(Date.now());
+        setGuestMinutesLeft(15);
+      }
+    }
+    setCacheHydrated(true);
+  }, [isAuthenticated, isLoading]);
+
+  // Persist guest chat messages whenever they change
+  useEffect(() => {
+    if (!cacheHydrated || !isGuest) return;
+    if (messages.length <= 1) {
+      clearGuestCache();
+      return;
+    }
+    const now = Date.now();
+    setGuestLastActivity(now);
+    setGuestMinutesLeft(15);
+    writeGuestCache(messages, now);
+  }, [messages, cacheHydrated, isGuest]);
+
+  const touchGuestActivity = useCallback(() => {
+    if (!isGuest || messages.length <= 1) return;
+    const now = Date.now();
+    setGuestLastActivity(now);
+    setGuestMinutesLeft(15);
+    writeGuestCache(messages, now);
+  }, [isGuest, messages]);
+
+  // Auto-expire guest chat after 15 minutes of inactivity
+  useEffect(() => {
+    if (!isGuest || !guestLastActivity || messages.length <= 1) return;
+
+    const interval = window.setInterval(() => {
+      const elapsed = Date.now() - guestLastActivity;
+      if (elapsed >= GUEST_INACTIVITY_MS) {
+        clearGuestCache();
+        setMessages([WELCOME_MESSAGE]);
+        setGuestLastActivity(Date.now());
+        setGuestMinutesLeft(15);
+        setStatusTrace("");
+        toast.info("Lịch sử chat chế độ khách đã tự động xóa sau 15 phút không hoạt động.");
+      } else {
+        const remaining = Math.max(1, Math.ceil((GUEST_INACTIVITY_MS - elapsed) / 60000));
+        setGuestMinutesLeft(remaining);
+      }
+    }, 15_000);
+
+    return () => window.clearInterval(interval);
+  }, [isGuest, guestLastActivity, messages.length]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
+  const handleClearChat = () => {
+    clearGuestCache();
+    setMessages([WELCOME_MESSAGE]);
+    setStatusTrace("");
+    setGuestLastActivity(Date.now());
+    setGuestMinutesLeft(15);
+    toast.info("Đã xóa lịch sử trò chuyện.");
+  };
+
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || loading) return;
+
+    const activeUserId = user?.id || "guest-learner";
+    const activeSessionId = user?.id ? `user-${user.id}` : "guest-web-session";
 
     setInput("");
     setLoading(true);
@@ -69,8 +201,8 @@ export default function TutorPage() {
     try {
       await streamTutorChat(
         {
-          userId: "demo-learner-1",
-          sessionId: "web-session-1",
+          userId: activeUserId,
+          sessionId: activeSessionId,
           message: trimmed,
           useRag,
         },
@@ -132,6 +264,15 @@ export default function TutorPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isGuest && (
+            <Badge variant="outline" className="gap-1.5 text-[11px]">
+              <Clock className="h-3 w-3 text-warning" />
+              {messages.length > 1
+                ? `Khách · Tự xóa sau ~${guestMinutesLeft} phút`
+                : "Khách · Lưu tạm 15 phút"}
+            </Badge>
+          )}
+
           <button
             type="button"
             onClick={() => setUseRag((v) => !v)}
@@ -146,6 +287,13 @@ export default function TutorPage() {
             Hybrid RAG: {useRag ? "Bật" : "Tắt"}
           </button>
 
+          {messages.length > 1 && (
+            <Button variant="outline" size="sm" onClick={handleClearChat}>
+              <Trash2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Xóa lịch sử</span>
+            </Button>
+          )}
+
           {statusTrace && (
             <Badge variant="ai" className="gap-1.5">
               {loading && <Loader2 className="h-3 w-3 animate-spin" />}
@@ -156,7 +304,10 @@ export default function TutorPage() {
       </div>
 
       {/* Chat Container */}
-      <div className="flex h-[calc(100vh-210px)] min-h-[480px] flex-col rounded-[12px] border border-border bg-surface shadow-2xs">
+      <div
+        onClick={touchGuestActivity}
+        className="flex h-[calc(100vh-210px)] min-h-[480px] flex-col rounded-[12px] border border-border bg-surface shadow-2xs"
+      >
         {/* Messages Feed */}
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {messages.map((m, i) => {
@@ -187,7 +338,7 @@ export default function TutorPage() {
                 >
                   <div className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold text-slate-500">
                     <span className={isUser ? "text-slate-600" : "text-ai"}>
-                      {isUser ? "Bạn" : "AI Tutor"}
+                      {isUser ? user?.fullName || "Bạn" : "AI Tutor"}
                     </span>
                     {m.intent && (
                       <span className="font-mono text-[10px] text-slate-400">· {m.intent}</span>
@@ -257,7 +408,10 @@ export default function TutorPage() {
             <input
               type="text"
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                setInput(e.target.value);
+                touchGuestActivity();
+              }}
               onKeyDown={(e) => e.key === "Enter" && sendMessage(input)}
               placeholder="Nhập câu hỏi TOEIC, dán câu Part 5 hoặc hỏi về tài liệu của bạn..."
               className="h-11 flex-1 rounded-lg border border-border-strong bg-surface px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-ai focus:outline-none focus:ring-2 focus:ring-ai/20"

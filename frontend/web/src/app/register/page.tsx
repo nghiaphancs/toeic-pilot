@@ -2,13 +2,22 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Target } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  Eye,
+  EyeOff,
+  Loader2,
+  MailCheck,
+  Target,
+} from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/components/AuthProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { registerUser } from "@/lib/api";
-import { saveAuthSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 const TARGET_PLANS: Record<
@@ -74,18 +83,42 @@ const LEVELS = [
   { value: "ADVANCED", label: "Nâng cao (> 750)" },
 ];
 
+function evaluatePasswordStrength(pw: string): { score: number; label: string; color: string } {
+  if (!pw) return { score: 0, label: "", color: "bg-slate-200" };
+  let score = 0;
+  if (pw.length >= 8) score += 1;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
+  if (/[0-9]/.test(pw)) score += 1;
+  if (/[^A-Za-z0-9]/.test(pw)) score += 1;
+
+  if (score <= 1) return { score: 1, label: "Yếu", color: "bg-wrong" };
+  if (score === 2) return { score: 2, label: "Trung bình", color: "bg-warning" };
+  if (score === 3) return { score: 3, label: "Khá mạnh", color: "bg-primary" };
+  return { score: 4, label: "Mạnh", color: "bg-correct" };
+}
+
 export default function RegisterPage() {
   const router = useRouter();
+  const { isAuthenticated, isLoading, setSessionFromAuth } = useAuth();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [targetScore, setTargetScore] = useState<number>(750);
   const [currentLevel, setCurrentLevel] = useState("INTERMEDIATE");
   const [submitting, setSubmitting] = useState(false);
+  const [coldStartNotice, setColdStartNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!isLoading && isAuthenticated) {
+      router.replace("/dashboard");
+    }
+  }, [isAuthenticated, isLoading, router]);
+
   const plan = TARGET_PLANS[targetScore];
+  const strength = evaluatePasswordStrength(password);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -94,8 +127,15 @@ export default function RegisterPage() {
       setError("Mật khẩu phải có ít nhất 8 ký tự.");
       return;
     }
+    if (password !== confirmPassword) {
+      setError("Mật khẩu xác nhận không khớp.");
+      return;
+    }
 
     setSubmitting(true);
+    setColdStartNotice(false);
+    const coldTimer = window.setTimeout(() => setColdStartNotice(true), 4500);
+
     try {
       const resp = await registerUser({
         email: email.trim(),
@@ -104,19 +144,21 @@ export default function RegisterPage() {
         targetToeicScore: targetScore,
         currentLevel,
       });
-      saveAuthSession(resp);
+      setSessionFromAuth(resp);
       toast.success("Tạo tài khoản thành công!", {
-        description: `Đã lưu mục tiêu TOEIC ${targetScore}+ vào hồ sơ của bạn.`,
+        description: "Hệ thống đã gửi mã xác thực 6 chữ số qua Resend đến email của bạn.",
       });
-      router.push("/dashboard");
+      router.push(`/verify-email?email=${encodeURIComponent(resp.user.email)}`);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Không thể đăng ký. Hãy kiểm tra lại thông tin hoặc kết nối backend."
+          : "Không thể đăng ký. Vui lòng kiểm tra thông tin hoặc kết nối máy chủ."
       );
     } finally {
+      window.clearTimeout(coldTimer);
       setSubmitting(false);
+      setColdStartNotice(false);
     }
   };
 
@@ -139,23 +181,30 @@ export default function RegisterPage() {
           </Button>
         </div>
 
-        <div className="mx-auto my-auto w-full max-w-md py-8">
+        <div className="mx-auto my-auto w-full max-w-md py-6">
           <h1 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
             Tạo tài khoản học tập
           </h1>
           <p className="mt-2 text-sm text-slate-600">
-            Chọn mục tiêu TOEIC để hệ thống thiết lập lộ trình cá nhân hóa ngay từ ngày đầu tiên.
+            Chọn mục tiêu TOEIC để thiết lập lộ trình cá nhân hóa và xác thực email qua Resend.
           </p>
 
           {error && (
-            <div className="mt-5 rounded-lg border border-red-200 bg-wrong-soft/80 px-3.5 py-2.5 text-sm text-wrong">
+            <div className="mt-4 rounded-lg border border-red-200 bg-wrong-soft/80 px-3.5 py-2.5 text-sm text-wrong">
               {error}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {coldStartNotice && (
+            <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-warning-soft/80 px-3.5 py-2.5 text-xs text-warning">
+              <Clock className="h-4 w-4 shrink-0" />
+              <span>Máy chủ Render Free đang khởi động (~25–40 giây), vui lòng giữ nguyên trang...</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
             <div>
-              <label htmlFor="fullName" className="mb-1.5 block text-sm font-medium text-slate-800">
+              <label htmlFor="fullName" className="mb-1 block text-sm font-medium text-slate-800">
                 Họ và tên
               </label>
               <input
@@ -169,7 +218,7 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-slate-800">
+              <label htmlFor="email" className="mb-1 block text-sm font-medium text-slate-800">
                 Email
               </label>
               <input
@@ -184,7 +233,7 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-slate-800">
+              <label htmlFor="password" className="mb-1 block text-sm font-medium text-slate-800">
                 Mật khẩu (tối thiểu 8 ký tự)
               </label>
               <div className="relative">
@@ -207,10 +256,50 @@ export default function RegisterPage() {
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+              {password && (
+                <div className="mt-1.5 flex items-center gap-2">
+                  <div className="grid flex-1 grid-cols-4 gap-1">
+                    {[1, 2, 3, 4].map((bar) => (
+                      <span
+                        key={bar}
+                        className={cn(
+                          "h-1 rounded-full transition-colors",
+                          bar <= strength.score ? strength.color : "bg-slate-200"
+                        )}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-[11px] font-medium text-slate-500">{strength.label}</span>
+                </div>
+              )}
             </div>
 
             <div>
-              <span className="mb-1.5 block text-sm font-medium text-slate-800">Mục tiêu TOEIC</span>
+              <label
+                htmlFor="confirmPassword"
+                className="mb-1 block text-sm font-medium text-slate-800"
+              >
+                Xác nhận mật khẩu
+              </label>
+              <input
+                id="confirmPassword"
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={8}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Nhập lại mật khẩu"
+                className={cn(
+                  "h-10 w-full rounded-md border bg-surface px-3.5 text-sm text-slate-950 placeholder:text-slate-400 focus:outline-none focus:ring-2",
+                  confirmPassword && confirmPassword !== password
+                    ? "border-wrong focus:border-wrong focus:ring-wrong/20"
+                    : "border-border-strong focus:border-primary focus:ring-primary/20"
+                )}
+              />
+            </div>
+
+            <div>
+              <span className="mb-1 block text-sm font-medium text-slate-800">Mục tiêu TOEIC</span>
               <div className="grid grid-cols-4 gap-2">
                 {[550, 650, 750, 850].map((score) => (
                   <button
@@ -231,7 +320,7 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label htmlFor="level" className="mb-1.5 block text-sm font-medium text-slate-800">
+              <label htmlFor="level" className="mb-1 block text-sm font-medium text-slate-800">
                 Trình độ hiện tại
               </label>
               <select
@@ -255,7 +344,7 @@ export default function RegisterPage() {
                   Đang tạo tài khoản...
                 </>
               ) : (
-                "Bắt đầu lộ trình"
+                "Đăng ký & Gửi mã xác thực"
               )}
             </Button>
           </form>
@@ -268,8 +357,9 @@ export default function RegisterPage() {
           </div>
         </div>
 
-        <p className="text-xs text-slate-400">
-          Mục tiêu TOEIC được lưu trực tiếp vào hồ sơ học tập (`user_profiles`).
+        <p className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+          <MailCheck className="h-3.5 w-3.5" />
+          Email xác thực được gửi qua Resend Email API.
         </p>
       </div>
 
@@ -281,9 +371,7 @@ export default function RegisterPage() {
               <Target className="h-3.5 w-3.5" />
               Lộ trình mục tiêu {plan.label}
             </Badge>
-            <span className="tabular-nums text-xs font-semibold text-ai">
-              {plan.hoursPerWeek}
-            </span>
+            <span className="tabular-nums text-xs font-semibold text-ai">{plan.hoursPerWeek}</span>
           </div>
 
           <h2 className="mt-4 text-2xl font-bold tracking-tight text-slate-950">
@@ -320,4 +408,3 @@ export default function RegisterPage() {
     </div>
   );
 }
-

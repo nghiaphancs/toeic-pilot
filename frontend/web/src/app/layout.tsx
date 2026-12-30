@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Source_Serif_4, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { Toaster } from "sonner";
+import { AuthProvider } from "@/components/AuthProvider";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -38,7 +39,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${plusJakartaSans.variable} ${sourceSerif4.variable} ${jetBrainsMono.variable}`}
     >
       <body className="min-h-screen bg-canvas font-sans text-foreground antialiased selection:bg-primary-soft selection:text-primary">
-        {children}
+        <AuthProvider>{children}</AuthProvider>
         <Toaster position="bottom-right" richColors closeButton />
       </body>
     </html>

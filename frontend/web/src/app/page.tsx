@@ -15,6 +15,7 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
 import { ParticleCanvas } from "@/components/ParticleCanvas";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -77,6 +78,7 @@ const DEMO_QUESTIONS: DemoQuestion[] = [
 ];
 
 export default function LandingPage() {
+  const { user, isAuthenticated } = useAuth();
   const [questionIdx, setQuestionIdx] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [eliminated, setEliminated] = useState<Record<string, boolean>>({});
@@ -127,12 +129,25 @@ export default function LandingPage() {
           </nav>
 
           <div className="flex items-center gap-2.5">
-            <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
-              <Link href="/login">Đăng nhập</Link>
-            </Button>
-            <Button size="sm" asChild>
-              <Link href="/register">Bắt đầu miễn phí</Link>
-            </Button>
+            {isAuthenticated && user ? (
+              <>
+                <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
+                  <Link href="/profile">{user.fullName || user.email}</Link>
+                </Button>
+                <Button size="sm" asChild>
+                  <Link href="/dashboard">Vào phòng học</Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
+                  <Link href="/login">Đăng nhập</Link>
+                </Button>
+                <Button size="sm" asChild>
+                  <Link href="/register">Bắt đầu miễn phí</Link>
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </header>

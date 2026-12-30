@@ -1,19 +1,26 @@
 package com.toeicpilot.identity.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.toeicpilot.identity.api.dto.AuthDtos.AuthResponse;
 import com.toeicpilot.identity.api.dto.AuthDtos.LoginRequest;
 import com.toeicpilot.identity.api.dto.AuthDtos.RegisterRequest;
+import com.toeicpilot.identity.api.dto.AuthDtos.UserProfileResponse;
+import com.toeicpilot.identity.domain.EmailVerificationToken;
 import com.toeicpilot.identity.domain.RefreshToken;
 import com.toeicpilot.identity.domain.User;
 import com.toeicpilot.identity.domain.UserProfile;
+import com.toeicpilot.identity.repository.EmailVerificationTokenRepository;
 import com.toeicpilot.identity.repository.RefreshTokenRepository;
 import com.toeicpilot.identity.repository.UserProfileRepository;
 import com.toeicpilot.identity.repository.UserRepository;
@@ -40,6 +47,10 @@ class AuthServiceTest {
     private UserProfileRepository userProfileRepository;
     @Mock
     private RefreshTokenRepository refreshTokenRepository;
+    @Mock
+    private EmailVerificationTokenRepository emailVerificationTokenRepository;
+    @Mock
+    private ResendEmailService resendEmailService;
 
     private PasswordEncoder passwordEncoder;
     private JwtService jwtService;
@@ -53,17 +64,21 @@ class AuthServiceTest {
             userRepository,
             userProfileRepository,
             refreshTokenRepository,
+            emailVerificationTokenRepository,
             passwordEncoder,
-            jwtService
+            jwtService,
+            resendEmailService
         );
     }
 
     @Test
-    void registerCreatesUserProfileAndTokens() {
+    void registerCreatesUserProfileAndDispatchesVerification() {
         when(userRepository.existsByEmailIgnoreCase("test@toeic.vn")).thenReturn(false);
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
         when(userProfileRepository.save(any(UserProfile.class))).thenAnswer(inv -> inv.getArgument(0));
         when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(emailVerificationTokenRepository.save(any(EmailVerificationToken.class)))
+            .thenAnswer(inv -> inv.getArgument(0));
 
         AuthResponse response = authService.register(
             new RegisterRequest("Test@toeic.vn", "Secret123!", "Nguyen Van A", 800, "UPPER_INTERMEDIATE")
@@ -73,8 +88,46 @@ class AuthServiceTest {
         assertNotNull(response.accessToken());
         assertNotNull(response.refreshToken());
         assertEquals("test@toeic.vn", response.user().email());
+        assertFalse(response.user().emailVerified());
         assertEquals(800, response.user().targetToeicScore());
         verify(userProfileRepository).save(any(UserProfile.class));
+        verify(resendEmailService).sendVerificationEmail(
+            eq("test@toeic.vn"),
+            eq("Nguyen Van A"),
+            anyString(),
+            anyString()
+        );
+    }
+
+    @Test
+    void verifyEmailMarksUserVerifiedWhenCodeMatches() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("verify@toeic.vn");
+        user.setRole(User.Role.LEARNER);
+        user.setEnabled(true);
+        user.setEmailVerified(false);
+
+        UserProfile profile = new UserProfile();
+        profile.setUserId(userId);
+
+        EmailVerificationToken token = new EmailVerificationToken();
+        token.setId(UUID.randomUUID());
+        token.setUserId(userId);
+        token.setCodeHash(jwtService.sha256Hex("123456"));
+        token.setExpiresAt(Instant.now().plusSeconds(600));
+
+        when(userRepository.findByEmailIgnoreCase("verify@toeic.vn")).thenReturn(Optional.of(user));
+        when(userProfileRepository.findById(userId)).thenReturn(Optional.of(profile));
+        when(emailVerificationTokenRepository.findTopByUserIdOrderByCreatedAtDesc(userId))
+            .thenReturn(Optional.of(token));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UserProfileResponse result = authService.verifyEmail("verify@toeic.vn", "123456");
+
+        assertTrue(result.emailVerified());
+        assertNotNull(token.getUsedAt());
     }
 
     @Test
@@ -137,4 +190,3 @@ class AuthServiceTest {
         assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
     }
 }
-
