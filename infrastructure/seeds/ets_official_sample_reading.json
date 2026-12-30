@@ -1,0 +1,196 @@
+{
+  "source": "ETS Official TOEIC Listening and Reading Sample Test (Form ST-05)",
+  "sourceUrl": "https://www.ets.org/toeic/test-takers/prepare.html",
+  "groups": [
+    {
+      "toeicPart": 5,
+      "sourceType": "ETS_OFFICIAL_SAMPLE",
+      "approvalStatus": "APPROVED",
+      "questions": [
+        {
+          "questionText": "Customer reviews indicate that many modern mobile devices are often unnecessarily _______.",
+          "options": { "A": "complication", "B": "complicates", "C": "complicate", "D": "complicated" },
+          "correctOption": "D",
+          "explanation": "Sau động từ 'are' và trạng từ 'unnecessarily' cần tính từ 'complicated'.",
+          "difficulty": 0.35,
+          "tags": ["part5.word_form"]
+        },
+        {
+          "questionText": "Jamal Nawzad has received top performance reviews _______ he joined the sales department two years ago.",
+          "options": { "A": "despite", "B": "except", "C": "since", "D": "during" },
+          "correctOption": "C",
+          "explanation": "Dùng liên từ 'since' nối hiện tại hoàn thành với mốc quá khứ đơn.",
+          "difficulty": 0.35,
+          "tags": ["part5.conjunction"]
+        },
+        {
+          "questionText": "Gyeon Corporation’s continuing education policy states that _______ learning new skills enhances creativity and focus.",
+          "options": { "A": "regular", "B": "regularity", "C": "regulate", "D": "regularly" },
+          "correctOption": "D",
+          "explanation": "Trạng từ 'regularly' bổ nghĩa cho danh động từ 'learning'.",
+          "difficulty": 0.45,
+          "tags": ["part5.word_form"]
+        },
+        {
+          "questionText": "Among _______ recognized at the company awards ceremony were senior business analyst Natalie Obi and sales associate Peter Comeau.",
+          "options": { "A": "who", "B": "whose", "C": "they", "D": "those" },
+          "correctOption": "D",
+          "explanation": "'Those' thay cho 'those people' đứng trước mệnh đề quan hệ rút gọn 'recognized at...'.",
+          "difficulty": 0.55,
+          "tags": ["part5.pronoun"]
+        },
+        {
+          "questionText": "All clothing sold in Develyn’s Boutique is made from natural materials and contains no _______ dyes.",
+          "options": { "A": "immediate", "B": "synthetic", "C": "reasonable", "D": "assumed" },
+          "correctOption": "B",
+          "explanation": "'Synthetic dyes' = thuốc nhuộm tổng hợp, tương phản với 'natural materials'.",
+          "difficulty": 0.4,
+          "tags": ["part5.vocabulary"]
+        }
+      ]
+    },
+    {
+      "toeicPart": 6,
+      "passageText": "To: Project Leads\nFrom: James Pak\nSubject: Training Courses\n\nTo all Pak Designs project leaders:\n\nIn the coming weeks, we will be organizing several training sessions for [131] _______ employees. At Pak Designs, we believe that with the proper help and support from our senior project leaders, less experienced staff can quickly [132] _______ a deep understanding of the design process. [133] _______, they can improve their ability to communicate effectively across divisions. When employees at all experience levels interact, every employee's competency level rises and the business overall benefits. For that reason, we are urging experienced project leaders to attend each one of the interactive seminars that will be held throughout the coming month. [134] _______.\n\nThank you for your support.\nJames Pak\nPak Designs",
+      "sourceType": "ETS_OFFICIAL_SAMPLE",
+      "approvalStatus": "APPROVED",
+      "questions": [
+        {
+          "questionText": "Blank [131]: ...several training sessions for [131] _______ employees.",
+          "options": { "A": "interest", "B": "interests", "C": "interested", "D": "interesting" },
+          "correctOption": "C",
+          "explanation": "Dùng phân từ quá khứ 'interested' mô tả người có hứng thú/quan tâm.",
+          "difficulty": 0.4,
+          "tags": ["part6.participle"]
+        },
+        {
+          "questionText": "Blank [132]: ...less experienced staff can quickly [132] _______ a deep understanding of the design process.",
+          "options": { "A": "develop", "B": "raise", "C": "open", "D": "complete" },
+          "correctOption": "A",
+          "explanation": "Collocation chuẩn: 'develop a deep understanding'.",
+          "difficulty": 0.45,
+          "tags": ["part6.collocation"]
+        },
+        {
+          "questionText": "Blank [133]: [133] _______, they can improve their ability to communicate effectively across divisions.",
+          "options": { "A": "After all", "B": "For", "C": "Even so", "D": "At the same time" },
+          "correctOption": "D",
+          "explanation": "'At the same time' (Đồng thời) nối hai lợi ích song song.",
+          "difficulty": 0.5,
+          "tags": ["part6.transition"]
+        },
+        {
+          "questionText": "Blank [134]: Choose the best closing sentence.",
+          "options": {
+            "A": "Let me explain our plans for on-site staff training.",
+            "B": "We hope that you will strongly consider joining us.",
+            "C": "Today’s training session will be postponed until Monday.",
+            "D": "This is the first in a series of such lectures."
+          },
+          "correctOption": "B",
+          "explanation": "Tiếp nối lời kêu gọi các trưởng nhóm tham dự ở câu liền trước.",
+          "difficulty": 0.5,
+          "tags": ["part6.sentence_insertion"]
+        }
+      ]
+    },
+    {
+      "toeicPart": 7,
+      "passageText": "Salinas Products to Acquire Pablo's Restaurant Chain\n\nOn Monday, Salinas Products, a large food distributor based in Mexico City, announced its plans to acquire the Pablo's restaurant chain. Pablo Benavidez, the chain's owner, had been considering holding an auction for ownership of the chain. He ultimately made the decision to sell to Salinas without seeking other offers. According to inside sources, Salinas has agreed to keep the restaurant's name as part of the deal.\n\nMr. Benavidez started the business 40 years ago right after finishing school. He opened a small food stand in his hometown of Cancún. Following that, he opened restaurants in Puerto Vallarta and Veracruz, and there are now over 50 Pablo's restaurants nationwide.",
+      "sourceType": "ETS_OFFICIAL_SAMPLE",
+      "approvalStatus": "APPROVED",
+      "questions": [
+        {
+          "questionText": "What is suggested about Mr. Benavidez?",
+          "options": {
+            "A": "He has hired Salinas Products to distribute his products.",
+            "B": "He has agreed to sell his business to Salinas Products.",
+            "C": "He has recently been hired as an employee of a school.",
+            "D": "He has been chosen to be the new president of Salinas Products."
+          },
+          "correctOption": "B",
+          "explanation": "'He ultimately made the decision to sell to Salinas without seeking other offers.'",
+          "difficulty": 0.45,
+          "tags": ["part7.inference"]
+        },
+        {
+          "questionText": "According to the article, where is Mr. Benavidez from?",
+          "options": { "A": "Cancún", "B": "Veracruz", "C": "Mexico City", "D": "Puerto Vallarta" },
+          "correctOption": "A",
+          "explanation": "'...in his hometown of Cancún.'",
+          "difficulty": 0.3,
+          "tags": ["part7.detail"]
+        },
+        {
+          "questionText": "What is indicated about the Pablo’s restaurant chain?",
+          "options": {
+            "A": "It was recently sold in an auction.",
+            "B": "It will soon change its name.",
+            "C": "It was founded 40 years ago.",
+            "D": "It operates in several countries."
+          },
+          "correctOption": "C",
+          "explanation": "'Mr. Benavidez started the business 40 years ago right after finishing school.'",
+          "difficulty": 0.35,
+          "tags": ["part7.detail"]
+        }
+      ]
+    },
+    {
+      "toeicPart": 7,
+      "passageText": "Notice Board Space Available to Community Groups\n\nMooringtown Library is pleased to invite local community groups to use the free advertising space on its new notice board, located outside the front entrance of the library. Space on the board is available for up to four weeks at a time.\n\nNotices must be approved in advance at the library's front desk and must meet the following requirements. All content must be suitable for public display. The notice must be written or printed on standard-quality paper with dimensions of either 8.5 in x 11 in or 5.5 in x 8.5 in. The desired start and end date for display should be written in the front bottom right corner. — [1] —. Any notices that do not meet these requirements will not be considered and will be discarded. — [2] —.\n\n— [3] —. Submissions are now being accepted at the Mooringtown Library front desk. Please have the actual notice, in the format in which you would like it to appear, with you when you arrive. Within one business day, you will receive a call confirming that your notice has been added to the board. — [4] —.\n\nMooringtown Library\nwww.mooringtownlib.co.au",
+      "sourceType": "ETS_OFFICIAL_SAMPLE",
+      "approvalStatus": "APPROVED",
+      "questions": [
+        {
+          "questionText": "What is indicated about advertising space on the Mooringtown Library notice board?",
+          "options": {
+            "A": "It is available at no charge.",
+            "B": "It can be used for any length of time.",
+            "C": "It is open to all area businesses.",
+            "D": "It is intended mainly for sporting events."
+          },
+          "correctOption": "A",
+          "explanation": "'free advertising space' = 'available at no charge'.",
+          "difficulty": 0.35,
+          "tags": ["part7.paraphrase"]
+        },
+        {
+          "questionText": "What is NOT a stated requirement for a notice to be placed on the board?",
+          "options": {
+            "A": "It must meet certain size requirements.",
+            "B": "It must be marked with posting dates.",
+            "C": "It must be reviewed beforehand.",
+            "D": "It must be signed by a librarian."
+          },
+          "correctOption": "D",
+          "explanation": "Không có yêu cầu chữ ký của thủ thư trong đoạn 2.",
+          "difficulty": 0.45,
+          "tags": ["part7.not_true"]
+        },
+        {
+          "questionText": "What should an advertiser bring to the library when making a submission?",
+          "options": {
+            "A": "An outline of proposed content",
+            "B": "A final version of the notice",
+            "C": "A completed submission form",
+            "D": "A letter from an organization"
+          },
+          "correctOption": "B",
+          "explanation": "'Please have the actual notice, in the format in which you would like it to appear, with you when you arrive.'",
+          "difficulty": 0.45,
+          "tags": ["part7.detail"]
+        },
+        {
+          "questionText": "In which of the positions marked [1], [2], [3], and [4] does the following sentence best belong? \"The name and telephone number of the person posting the notice must be clearly marked on the back.\"",
+          "options": { "A": "[1]", "B": "[2]", "C": "[3]", "D": "[4]" },
+          "correctOption": "A",
+          "explanation": "Nối trực tiếp sau hướng dẫn ghi thông tin ở mặt trước (front bottom right corner) tại [1].",
+          "difficulty": 0.6,
+          "tags": ["part7.sentence_insertion"]
+        }
+      ]
+    }
+  ]
+}
+
