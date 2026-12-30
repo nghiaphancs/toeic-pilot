@@ -9,6 +9,8 @@ import {
   Home,
   Layers,
   LayoutDashboard,
+  LogIn,
+  LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -18,6 +20,8 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { logoutUser } from "@/lib/api";
+import { clearAuthSession, useAuthSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -31,8 +35,16 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const session = useAuthSession();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const handleLogout = async () => {
+    if (session?.refreshToken) {
+      await logoutUser(session.refreshToken);
+    }
+    clearAuthSession();
+  };
 
   const renderNavLinks = (isCollapsed: boolean, onNavigate?: () => void) => (
     <nav className="flex flex-1 flex-col gap-1">
@@ -129,11 +141,37 @@ export function AppShell({ children }: { children: ReactNode }) {
               <>
                 <div className="rounded-lg border border-border bg-canvas px-3 py-2.5">
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-900">
-                    <span>Mục tiêu TOEIC</span>
-                    <span className="tabular-nums text-primary">750+</span>
+                    <span className="truncate">
+                      {session?.user.fullName || session?.user.email || "Mục tiêu TOEIC"}
+                    </span>
+                    <span className="tabular-nums shrink-0 text-primary">
+                      {session?.user.targetToeicScore ? `${session.user.targetToeicScore}+` : "750+"}
+                    </span>
                   </div>
-                  <p className="mt-0.5 text-[11px] text-slate-500">Precision Study Studio</p>
+                  <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                    {session ? session.user.email : "Chế độ khách · Study Studio"}
+                  </p>
                 </div>
+
+                {session ? (
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-subtle hover:text-wrong"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Đăng xuất</span>
+                  </button>
+                ) : (
+                  <Link
+                    href="/login"
+                    className="flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary-soft"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    <span>Đăng nhập / Đăng ký</span>
+                  </Link>
+                )}
+
                 <Link
                   href="/"
                   className="flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-subtle hover:text-slate-900"

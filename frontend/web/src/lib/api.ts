@@ -1,9 +1,80 @@
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
 export const AI_DIRECT_URL = process.env.NEXT_PUBLIC_AI_URL || "http://localhost:8084";
 
+export interface AuthUser {
+  id: string;
+  email: string;
+  role: string;
+  enabled: boolean;
+  fullName: string | null;
+  targetToeicScore: number | null;
+  currentLevel: string | null;
+}
+
+export interface AuthResponse {
+  tokenType: string;
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+  user: AuthUser;
+}
+
 export interface TutorSseEvent {
   event: string;
   data: Record<string, unknown>;
+}
+
+async function extractErrorMessage(resp: Response, fallback: string): Promise<string> {
+  try {
+    const body = await resp.json();
+    if (typeof body?.message === "string" && body.message) return body.message;
+    if (typeof body?.detail === "string" && body.detail) return body.detail;
+    if (typeof body?.error === "string" && body.error) return body.error;
+  } catch {
+    // ignore JSON parse errors
+  }
+  return `${fallback} (${resp.status})`;
+}
+
+export async function loginUser(params: {
+  email: string;
+  password: string;
+}): Promise<AuthResponse> {
+  const resp = await fetch(`${API_BASE_URL}/api/v1/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!resp.ok) {
+    throw new Error(await extractErrorMessage(resp, "Đăng nhập thất bại"));
+  }
+  return resp.json();
+}
+
+export async function registerUser(params: {
+  email: string;
+  password: string;
+  fullName?: string;
+  targetToeicScore?: number;
+  currentLevel?: string;
+}): Promise<AuthResponse> {
+  const resp = await fetch(`${API_BASE_URL}/api/v1/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!resp.ok) {
+    throw new Error(await extractErrorMessage(resp, "Đăng ký thất bại"));
+  }
+  return resp.json();
+}
+
+export async function logoutUser(refreshToken: string): Promise<void> {
+  await fetch(`${API_BASE_URL}/api/v1/auth/logout`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken }),
+  }).catch(() => undefined);
 }
 
 export async function streamTutorChat(
@@ -56,7 +127,10 @@ export async function streamTutorChat(
   }
 }
 
-export async function uploadRagDocument(userId: string, file: File): Promise<Record<string, unknown>> {
+export async function uploadRagDocument(
+  userId: string,
+  file: File
+): Promise<Record<string, unknown>> {
   const form = new FormData();
   form.append("user_id", userId);
   form.append("file", file);
@@ -71,7 +145,10 @@ export async function uploadRagDocument(userId: string, file: File): Promise<Rec
   return resp.json();
 }
 
-export async function searchRagDocuments(userId: string, query: string): Promise<Record<string, unknown>> {
+export async function searchRagDocuments(
+  userId: string,
+  query: string
+): Promise<Record<string, unknown>> {
   const resp = await fetch(`${API_BASE_URL}/api/v1/documents/search`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -102,4 +179,3 @@ export async function generateAiQuizDraft(params: {
   }
   return resp.json();
 }
-
