@@ -22,3 +22,9 @@ management:
       exposure:
         include: health,info,prometheus
 
+app:
+  jwt:
+    issuer: ${JWT_ISSUER:http://localhost:8081}
+    access-token-ttl-seconds: ${JWT_ACCESS_TTL_SECONDS:900}
+    refresh-token-ttl-seconds: ${JWT_REFRESH_TTL_SECONDS:604800}
+

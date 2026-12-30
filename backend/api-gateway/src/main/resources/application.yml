@@ -42,6 +42,13 @@ spring:
           uri: ${AI_SERVICE_URL:http://ai-api:8084}
           predicates:
             - Path=/api/v1/ai/**,/api/v1/documents/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@clientIpKeyResolver}"
+                redis-rate-limiter.replenishRate: ${AI_RATE_LIMIT_REPLENISH:5}
+                redis-rate-limiter.burstCapacity: ${AI_RATE_LIMIT_BURST:15}
+                redis-rate-limiter.requestedTokens: 1
 
 management:
   endpoints:
