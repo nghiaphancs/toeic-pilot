@@ -14,8 +14,10 @@ spring:
       globalcors:
         cors-configurations:
           '[/**]':
-            allowedOrigins:
+            allowedOriginPatterns:
               - "http://localhost:3000"
+              - "https://*.vercel.app"
+              - "${CORS_ALLOWED_ORIGIN:http://localhost:3000}"
             allowedMethods: "*"
             allowedHeaders: "*"
             allowCredentials: true
