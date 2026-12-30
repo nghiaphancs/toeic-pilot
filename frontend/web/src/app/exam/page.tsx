@@ -4,44 +4,52 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
+  BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
   ExternalLink,
+  Eye,
   EyeOff,
+  FileText,
   Flag,
+  Headphones,
   LayoutGrid,
   RotateCcw,
   Sparkles,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ToeicAudioPlayer } from "@/components/ToeicAudioPlayer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import {
-  ETS_OFFICIAL_READING_QUESTIONS,
-  ETS_OFFICIAL_SAMPLE_META,
-} from "@/data/etsSampleTest";
+import { ETS_OFFICIAL_QUESTIONS, ETS_OFFICIAL_SAMPLE_META } from "@/data/etsSampleTest";
 import { cn } from "@/lib/utils";
 
-type PartFilter = "ALL" | 5 | 6 | 7;
+type SectionFilter = "ALL" | "LISTENING" | "READING";
+type PartFilter = "ALL" | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export default function ExamPlayerPage() {
+  const [sectionFilter, setSectionFilter] = useState<SectionFilter>("ALL");
   const [partFilter, setPartFilter] = useState<PartFilter>("ALL");
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [flags, setFlags] = useState<Record<string, boolean>>({});
   const [eliminated, setEliminated] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [showTranscript, setShowTranscript] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(ETS_OFFICIAL_SAMPLE_META.durationSeconds);
   const [showPaletteMobile, setShowPaletteMobile] = useState(false);
 
   const visibleQuestions = useMemo(() => {
-    if (partFilter === "ALL") return ETS_OFFICIAL_READING_QUESTIONS;
-    return ETS_OFFICIAL_READING_QUESTIONS.filter((q) => q.part === partFilter);
-  }, [partFilter]);
+    return ETS_OFFICIAL_QUESTIONS.filter((q) => {
+      if (sectionFilter !== "ALL" && q.section !== sectionFilter) return false;
+      if (partFilter !== "ALL" && q.part !== partFilter) return false;
+      return true;
+    });
+  }, [sectionFilter, partFilter]);
 
   useEffect(() => {
     if (submitted) return;
@@ -52,23 +60,37 @@ export default function ExamPlayerPage() {
   }, [submitted]);
 
   const safeIdx = Math.min(idx, Math.max(0, visibleQuestions.length - 1));
-  const current = visibleQuestions[safeIdx];
+  const current = visibleQuestions[safeIdx] ?? ETS_OFFICIAL_QUESTIONS[0];
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
   const secs = String(secondsLeft % 60).padStart(2, "0");
   const answeredCount = visibleQuestions.filter((q) => !!answers[q.id]).length;
   const correctCount = visibleQuestions.filter((q) => answers[q.id] === q.correct).length;
-  const progressPct = Math.round((answeredCount / visibleQuestions.length) * 100);
+  const progressPct = Math.round((answeredCount / Math.max(1, visibleQuestions.length)) * 100);
   const isLowTime = secondsLeft < 300;
 
-  const handleFilterChange = (next: PartFilter) => {
+  const hasLeftPane = Boolean(
+    current.passage || current.imageUrl || current.audioLines || current.graphicTable
+  );
+
+  const handleSectionChange = (next: SectionFilter) => {
+    setSectionFilter(next);
+    setPartFilter("ALL");
+    setIdx(0);
+  };
+
+  const handlePartChange = (next: PartFilter) => {
     setPartFilter(next);
+    if (next !== "ALL") {
+      setSectionFilter(next <= 4 ? "LISTENING" : "READING");
+    }
     setIdx(0);
   };
 
   const handleSubmit = () => {
     setSubmitted(true);
+    setShowTranscript(true);
     toast.success(`Đã nộp bài — Đúng ${correctCount}/${visibleQuestions.length} câu`, {
-      description: "Xem giải thích chi tiết từng câu hoặc hỏi AI Tutor.",
+      description: "Transcript Listening và giải thích chi tiết đã được mở khóa.",
     });
   };
 
@@ -77,22 +99,26 @@ export default function ExamPlayerPage() {
     setFlags({});
     setEliminated({});
     setSubmitted(false);
+    setShowTranscript(false);
     setSecondsLeft(ETS_OFFICIAL_SAMPLE_META.durationSeconds);
     setIdx(0);
     toast.info("Đã khởi tạo lại phiên làm bài ETS Official Sample Test.");
   };
 
-  const partBreakdown = useMemo(() => {
-    return ([5, 6, 7] as const).map((p) => {
-      const list = ETS_OFFICIAL_READING_QUESTIONS.filter((q) => q.part === p);
-      const ok = list.filter((q) => answers[q.id] === q.correct).length;
-      return { part: p, ok, total: list.length };
-    });
+  const summaryStats = useMemo(() => {
+    const listening = ETS_OFFICIAL_QUESTIONS.filter((q) => q.section === "LISTENING");
+    const reading = ETS_OFFICIAL_QUESTIONS.filter((q) => q.section === "READING");
+    return {
+      listeningOk: listening.filter((q) => answers[q.id] === q.correct).length,
+      listeningTotal: listening.length,
+      readingOk: reading.filter((q) => answers[q.id] === q.correct).length,
+      readingTotal: reading.length,
+    };
   }, [answers]);
 
   const renderPalette = () => (
     <div className="flex h-full flex-col justify-between rounded-[10px] border border-border bg-surface p-4">
-      <div>
+      <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-900">Danh sách câu hỏi</h2>
           <span className="tabular-nums text-xs text-slate-500">
@@ -102,23 +128,22 @@ export default function ExamPlayerPage() {
 
         <Progress value={progressPct} className="mt-2.5 h-1.5" />
 
-        {/* Part Filter Pills */}
-        <div className="mt-3 grid grid-cols-4 gap-1 rounded-md border border-border bg-canvas p-1">
+        {/* Section Filter */}
+        <div className="mt-3 grid grid-cols-3 gap-1 rounded-md border border-border bg-canvas p-1">
           {(
             [
-              { key: "ALL", label: "All" },
-              { key: 5, label: "P5" },
-              { key: 6, label: "P6" },
-              { key: 7, label: "P7" },
+              { key: "ALL", label: "All (46)" },
+              { key: "LISTENING", label: "LC (30)" },
+              { key: "READING", label: "RC (16)" },
             ] as const
           ).map((tab) => (
             <button
-              key={String(tab.key)}
+              key={tab.key}
               type="button"
-              onClick={() => handleFilterChange(tab.key)}
+              onClick={() => handleSectionChange(tab.key)}
               className={cn(
                 "cursor-pointer rounded py-1 text-[11px] font-semibold transition-colors",
-                partFilter === tab.key
+                sectionFilter === tab.key
                   ? "bg-surface text-primary shadow-2xs"
                   : "text-slate-500 hover:text-slate-900"
               )}
@@ -128,7 +153,27 @@ export default function ExamPlayerPage() {
           ))}
         </div>
 
-        <div className="mt-3.5 grid grid-cols-4 gap-2">
+        {/* Part Filter Pills */}
+        <div className="mt-2 grid grid-cols-4 gap-1">
+          {(["ALL", 1, 2, 3, 4, 5, 6, 7] as const).map((p) => (
+            <button
+              key={String(p)}
+              type="button"
+              onClick={() => handlePartChange(p)}
+              className={cn(
+                "cursor-pointer rounded border py-1 text-[11px] font-semibold transition-colors",
+                partFilter === p
+                  ? "border-primary/40 bg-primary-soft text-primary"
+                  : "border-border bg-surface text-slate-500 hover:text-slate-900"
+              )}
+            >
+              {p === "ALL" ? "P1–7" : `P${p}`}
+            </button>
+          ))}
+        </div>
+
+        {/* Scrollable Question Grid */}
+        <div className="mt-3 grid flex-1 auto-rows-max grid-cols-4 gap-1.5 overflow-y-auto pr-0.5">
           {visibleQuestions.map((q, i) => {
             const isCurrent = i === safeIdx;
             const isAnswered = !!answers[q.id];
@@ -153,7 +198,7 @@ export default function ExamPlayerPage() {
                   setShowPaletteMobile(false);
                 }}
                 className={cn(
-                  "tabular-nums relative flex h-9 cursor-pointer items-center justify-center rounded-md border text-xs font-semibold transition-all",
+                  "tabular-nums relative flex h-8 cursor-pointer items-center justify-center rounded-md border text-xs font-semibold transition-all",
                   cellStyle,
                   isCurrent && "ring-2 ring-primary ring-offset-1"
                 )}
@@ -161,7 +206,7 @@ export default function ExamPlayerPage() {
                 {q.itemNumber}
                 {isFlagged && (
                   <span
-                    className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-warning"
+                    className="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-warning"
                     aria-label="Đã gắn cờ"
                   />
                 )}
@@ -169,42 +214,24 @@ export default function ExamPlayerPage() {
             );
           })}
         </div>
-
-        {/* Legend */}
-        <div className="mt-4 space-y-1.5 border-t border-border/80 pt-3 text-[11px] text-slate-500">
-          <div className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded border border-primary/50 bg-primary-soft" />
-            <span>Đã trả lời</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded border border-border bg-surface" />
-            <span>Chưa trả lời</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-warning" />
-            <span>Đã gắn cờ xem lại</span>
-          </div>
-        </div>
       </div>
 
-      <div className="mt-4 space-y-3">
+      <div className="mt-3 space-y-2.5 border-t border-border/80 pt-3">
         {submitted && (
-          <div className="rounded-lg border border-border bg-canvas p-3 text-xs">
-            <div className="font-semibold text-slate-900">Kết quả theo Part</div>
-            <div className="tabular-nums mt-1 text-lg font-bold text-correct">
-              {correctCount} / {visibleQuestions.length} đúng
+          <div className="rounded-lg border border-border bg-canvas p-2.5 text-xs">
+            <div className="flex justify-between font-semibold text-slate-900">
+              <span>Listening</span>
+              <span className="tabular-nums text-primary">
+                {summaryStats.listeningOk}/{summaryStats.listeningTotal}
+              </span>
             </div>
-            <div className="mt-2 space-y-1 text-[11px] text-slate-600">
-              {partBreakdown.map((b) => (
-                <div key={b.part} className="flex justify-between">
-                  <span>Part {b.part}</span>
-                  <span className="tabular-nums font-semibold">
-                    {b.ok}/{b.total}
-                  </span>
-                </div>
-              ))}
+            <div className="mt-1 flex justify-between font-semibold text-slate-900">
+              <span>Reading</span>
+              <span className="tabular-nums text-ai">
+                {summaryStats.readingOk}/{summaryStats.readingTotal}
+              </span>
             </div>
-            <Button variant="outline" size="sm" onClick={handleReset} className="mt-3 w-full">
+            <Button variant="outline" size="sm" onClick={handleReset} className="mt-2.5 w-full">
               Làm lại đề này
             </Button>
           </div>
@@ -214,7 +241,7 @@ export default function ExamPlayerPage() {
           href={ETS_OFFICIAL_SAMPLE_META.sourceUrl}
           target="_blank"
           rel="noreferrer"
-          className="flex items-center justify-between rounded-md border border-border bg-canvas px-2.5 py-2 text-[11px] text-slate-500 transition-colors hover:border-primary/40 hover:text-primary"
+          className="flex items-center justify-between rounded-md border border-border bg-canvas px-2.5 py-1.5 text-[11px] text-slate-500 transition-colors hover:border-primary/40 hover:text-primary"
         >
           <span>Nguồn: ETS Sample Test</span>
           <ExternalLink className="h-3 w-3" />
@@ -238,8 +265,18 @@ export default function ExamPlayerPage() {
             <div className="truncate text-sm font-semibold text-slate-950 sm:text-[15px]">
               {ETS_OFFICIAL_SAMPLE_META.title}
             </div>
-            <div className="text-xs text-slate-500">
-              Câu {current.itemNumber} ({safeIdx + 1}/{visibleQuestions.length}) · Part {current.part}
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <span className="inline-flex items-center gap-1 font-medium text-primary">
+                {current.section === "LISTENING" ? (
+                  <Headphones className="h-3.5 w-3.5" />
+                ) : (
+                  <BookOpen className="h-3.5 w-3.5" />
+                )}
+                {current.section === "LISTENING" ? "Listening" : "Reading"} · Part {current.part}
+              </span>
+              <span>
+                · Câu {current.itemNumber} ({safeIdx + 1}/{visibleQuestions.length})
+              </span>
             </div>
           </div>
         </div>
@@ -286,26 +323,133 @@ export default function ExamPlayerPage() {
 
       {/* Main Workspace */}
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-4 p-4 sm:p-5 lg:min-h-0">
-        {/* Reading + Question Area */}
         <div
           className={cn(
             "grid flex-1 gap-4 lg:min-h-0",
-            current.passage ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"
+            hasLeftPane ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"
           )}
         >
-          {/* Left Split-Pane: Reading Passage (Part 6–7) */}
-          {current.passage && (
+          {/* Left Split-Pane: Audio / Photo / Graphic Table / Reading Passage */}
+          {hasLeftPane && (
             <section className="flex flex-col rounded-[10px] border border-border bg-surface lg:min-h-0">
               <div className="flex items-center justify-between border-b border-border/80 px-5 py-3">
-                <Badge variant="default">Part {current.part} · Đoạn đọc</Badge>
+                <Badge variant={current.section === "LISTENING" ? "ai" : "default"}>
+                  {current.section === "LISTENING"
+                    ? `Part ${current.part} · Audio & Media`
+                    : `Part ${current.part} · Đoạn đọc`}
+                </Badge>
                 {current.passageHeader && (
                   <span className="font-mono text-xs text-slate-500">{current.passageHeader}</span>
                 )}
+                {current.audioLines && (
+                  <button
+                    type="button"
+                    onClick={() => setShowTranscript((v) => !v)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-xs font-medium text-slate-500 transition-colors hover:bg-subtle hover:text-slate-900"
+                  >
+                    {showTranscript ? (
+                      <>
+                        <EyeOff className="h-3.5 w-3.5" />
+                        <span>Ẩn Script</span>
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>Xem Script</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
-              <div className="flex-1 overflow-y-auto p-6">
-                <p className="reading-passage whitespace-pre-line text-slate-900">
-                  {current.passage}
-                </p>
+
+              <div className="flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
+                {/* Listening Audio Player */}
+                {current.audioLines && (
+                  <ToeicAudioPlayer
+                    groupKey={current.groupId}
+                    lines={current.audioLines}
+                    label={current.audioLabel}
+                  />
+                )}
+
+                {/* Part 1 High-Res ETS Photograph */}
+                {current.imageUrl && (
+                  <figure className="overflow-hidden rounded-lg border border-border bg-slate-100">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={current.imageUrl}
+                      alt={current.imageAlt || `TOEIC Part 1 Question ${current.itemNumber}`}
+                      className="max-h-[420px] w-full object-contain bg-slate-950/5"
+                    />
+                    <figcaption className="border-t border-border bg-surface px-3 py-2 text-xs text-slate-500">
+                      Ảnh chính thức từ ETS TOEIC® Sample Test (Form ST-05) · Câu {current.itemNumber}
+                    </figcaption>
+                  </figure>
+                )}
+
+                {/* Part 3 / Part 4 Graphic Table */}
+                {current.graphicTable && (
+                  <div className="overflow-hidden rounded-lg border border-border bg-surface">
+                    <div className="border-b border-border bg-subtle/80 px-4 py-2.5 text-sm font-semibold text-slate-900">
+                      {current.graphicTable.title}
+                    </div>
+                    <table className="w-full border-collapse text-left text-sm">
+                      <thead className="border-b border-border bg-canvas text-xs uppercase text-slate-500">
+                        <tr>
+                          {current.graphicTable.headers.map((h) => (
+                            <th key={h} className="px-4 py-2.5 font-semibold">
+                              {h}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/80">
+                        {current.graphicTable.rows.map((row, rIdx) => (
+                          <tr key={rIdx} className="hover:bg-slate-50/70">
+                            {row.map((cell, cIdx) => (
+                              <td
+                                key={cIdx}
+                                className={cn(
+                                  "px-4 py-2.5 text-slate-800",
+                                  cIdx === 1 && "tabular-nums font-medium"
+                                )}
+                              >
+                                {cell}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {/* Listening Transcript (Hidden during exam unless toggled or submitted) */}
+                {current.audioLines && (submitted || showTranscript) && (
+                  <div className="rounded-lg border border-teal-200/80 bg-ai-soft/45 p-4">
+                    <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-ai">
+                      <FileText className="h-3.5 w-3.5" />
+                      Transcript chính thức (ETS Script)
+                    </div>
+                    <div className="space-y-2 text-sm leading-relaxed text-slate-800">
+                      {current.audioLines.map((line, i) => (
+                        <p key={i} className="reading-passage text-[14.5px]">
+                          <strong className="font-sans text-xs font-semibold text-slate-900">
+                            {line.speaker}:
+                          </strong>{" "}
+                          {line.text}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Reading Passage (Part 6 & 7) */}
+                {current.passage && (
+                  <p className="reading-passage whitespace-pre-line text-slate-900">
+                    {current.passage}
+                  </p>
+                )}
               </div>
             </section>
           )}
@@ -314,7 +458,7 @@ export default function ExamPlayerPage() {
           <section
             className={cn(
               "flex flex-col rounded-[10px] border border-border bg-surface lg:min-h-0",
-              !current.passage && "mx-auto w-full max-w-3xl"
+              !hasLeftPane && "mx-auto w-full max-w-3xl"
             )}
           >
             <div className="flex items-center justify-between border-b border-border/80 px-5 py-3">
@@ -351,6 +495,9 @@ export default function ExamPlayerPage() {
                   const isPicked = answers[current.id] === key;
                   const isCorrect = key === current.correct;
                   const isCrossed = !!eliminated[elimKey];
+                  const hideLabel = Boolean(
+                    current.hideOptionsDuringTest && !submitted && !showTranscript
+                  );
 
                   let rowClass =
                     "border-border bg-surface hover:border-border-strong hover:bg-slate-50/70";
@@ -397,7 +544,9 @@ export default function ExamPlayerPage() {
                         >
                           {key}
                         </span>
-                        <span>{label}</span>
+                        <span className={hideLabel ? "italic text-slate-500" : undefined}>
+                          {hideLabel ? `Phương án (${key}) — Nghe audio để chọn` : label}
+                        </span>
                       </button>
 
                       <div className="flex items-center gap-2">
