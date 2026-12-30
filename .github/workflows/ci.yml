@@ -81,9 +81,9 @@ jobs:
           cp .env.example .env
           docker compose config -q
           rm -f .env
-      - name: Validate JSON event contracts
+      - name: Validate JSON event contracts & Grafana dashboards
         run: |
-          python3 -c "import glob, json; [json.load(open(f)) for f in glob.glob('contracts/events/*.json')]; print('All event schemas valid JSON.')"
+          python3 -c "import glob, json; [json.load(open(f)) for f in glob.glob('contracts/events/*.json') + glob.glob('infrastructure/monitoring/grafana/provisioning/dashboards/*.json')]; print('All event schemas and Grafana dashboards valid JSON.')"
 
   test-java-services:
     needs: detect-changes
@@ -130,11 +130,12 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: ai/ai-service/requirements.txt
-      - name: Install & Test AI Service
+      - name: Install, Test & Run LLMOps Offline Eval
         working-directory: ai/ai-service
         run: |
           pip install -r requirements.txt
           pytest -q
+          python eval/run_eval.py
 
   build-web:
     needs: detect-changes

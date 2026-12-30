@@ -1,0 +1,55 @@
+name: CD - Deploy to AWS EC2 (Optional Manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      enable_observability:
+        description: "Start Prometheus & Grafana profile alongside app"
+        required: false
+        default: "false"
+        type: choice
+        options: ["false", "true"]
+
+jobs:
+  deploy-ec2:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH + Docker Compose with Health Check
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_APP_DIR: ${{ secrets.EC2_APP_DIR }}
+          ENABLE_OBS: ${{ inputs.enable_observability }}
+        run: |
+          if [ -z "$EC2_HOST" ] || [ -z "$EC2_SSH_KEY" ]; then
+            echo "::warning::EC2_HOST / EC2_SSH_KEY secrets not configured. Configure them to deploy to EC2."
+            exit 0
+          fi
+
+          mkdir -p ~/.ssh
+          echo "$EC2_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
+
+          PROFILES="--profile app --profile prod"
+          if [ "$ENABLE_OBS" = "true" ]; then
+            PROFILES="$PROFILES --profile observability"
+          fi
+
+          ssh "${EC2_USER:-ubuntu}@${EC2_HOST}" bash -s <<EOF
+            set -euo pipefail
+            cd "${EC2_APP_DIR:-~/toeic-pilot}"
+            PREV_COMMIT=\$(git rev-parse HEAD)
+            git pull --ff-only origin main
+            docker compose ${PROFILES} up -d --build
+            sleep 10
+            if ! curl -fsS http://localhost:8080/actuator/health > /dev/null; then
+              echo "Health check failed! Rolling back to \$PREV_COMMIT"
+              git reset --hard "\$PREV_COMMIT"
+              docker compose ${PROFILES} up -d --build
+              exit 1
+            fi
+            echo "EC2 deployment healthy."
+          EOF
+
