@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
+  ExternalLink,
   EyeOff,
   Flag,
   LayoutGrid,
@@ -19,69 +20,28 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import {
+  ETS_OFFICIAL_READING_QUESTIONS,
+  ETS_OFFICIAL_SAMPLE_META,
+} from "@/data/etsSampleTest";
 import { cn } from "@/lib/utils";
 
-interface ExamQuestion {
-  id: string;
-  part: number;
-  passageHeader?: string;
-  passage?: string;
-  text: string;
-  options: Record<string, string>;
-  correct: string;
-  explanation: string;
-  tag: string;
-}
-
-const SAMPLE_EXAM: ExamQuestion[] = [
-  {
-    id: "q-101",
-    part: 5,
-    text: "Ms. Tanaka requested that the financial audit report be submitted _______ Friday afternoon.",
-    options: { A: "by", B: "until", C: "while", D: "during" },
-    correct: "A",
-    explanation:
-      "Dùng giới từ 'by' để diễn tả hạn chót (deadline) trước hoặc đúng thời điểm nào đó.",
-    tag: "part5.preposition",
-  },
-  {
-    id: "q-102",
-    part: 5,
-    text: "Because the supplier revised its pricing schedule, our procurement budget must be adjusted _______.",
-    options: { A: "accord", B: "according", C: "accordingly", D: "accordance" },
-    correct: "C",
-    explanation:
-      "Cần trạng từ bổ nghĩa cho động từ 'be adjusted' → 'accordingly' (tương ứng).",
-    tag: "part5.word_form",
-  },
-  {
-    id: "q-147",
-    part: 7,
-    passageHeader: "MEMO · Operations Directorate",
-    passage:
-      "To: All Regional Branch Managers\nFrom: Operations Directorate\nSubject: Q4 Inventory System Upgrade\n\nStarting November 12, all regional warehouses will transition to the cloud-based TrackFlow 4.0 inventory platform. Staff members must complete the 45-minute onboarding module before November 10.\n\nDuring the cutover weekend, manual dispatch logs will remain active so customer shipments are not delayed. Please submit any hardware compatibility issues to the IT helpdesk no later than Friday at 5:00 P.M.",
-    text: "What is indicated about customer shipments during the system cutover?",
-    options: {
-      A: "They will be suspended for 45 minutes.",
-      B: "They will continue using manual dispatch logs.",
-      C: "They must be approved by branch managers.",
-      D: "They will be moved to November 10.",
-    },
-    correct: "B",
-    explanation:
-      "Đoạn 2 nêu rõ: 'manual dispatch logs will remain active so customer shipments are not delayed'.",
-    tag: "part7.detail",
-  },
-];
+type PartFilter = "ALL" | 5 | 6 | 7;
 
 export default function ExamPlayerPage() {
+  const [partFilter, setPartFilter] = useState<PartFilter>("ALL");
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [flags, setFlags] = useState<Record<string, boolean>>({});
   const [eliminated, setEliminated] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(10 * 60);
+  const [secondsLeft, setSecondsLeft] = useState(ETS_OFFICIAL_SAMPLE_META.durationSeconds);
   const [showPaletteMobile, setShowPaletteMobile] = useState(false);
+
+  const visibleQuestions = useMemo(() => {
+    if (partFilter === "ALL") return ETS_OFFICIAL_READING_QUESTIONS;
+    return ETS_OFFICIAL_READING_QUESTIONS.filter((q) => q.part === partFilter);
+  }, [partFilter]);
 
   useEffect(() => {
     if (submitted) return;
@@ -91,18 +51,24 @@ export default function ExamPlayerPage() {
     return () => clearInterval(timer);
   }, [submitted]);
 
-  const current = SAMPLE_EXAM[idx];
+  const safeIdx = Math.min(idx, Math.max(0, visibleQuestions.length - 1));
+  const current = visibleQuestions[safeIdx];
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
   const secs = String(secondsLeft % 60).padStart(2, "0");
-  const answeredCount = Object.keys(answers).length;
-  const correctCount = SAMPLE_EXAM.filter((q) => answers[q.id] === q.correct).length;
-  const progressPct = Math.round((answeredCount / SAMPLE_EXAM.length) * 100);
+  const answeredCount = visibleQuestions.filter((q) => !!answers[q.id]).length;
+  const correctCount = visibleQuestions.filter((q) => answers[q.id] === q.correct).length;
+  const progressPct = Math.round((answeredCount / visibleQuestions.length) * 100);
   const isLowTime = secondsLeft < 300;
+
+  const handleFilterChange = (next: PartFilter) => {
+    setPartFilter(next);
+    setIdx(0);
+  };
 
   const handleSubmit = () => {
     setSubmitted(true);
-    toast.success(`Đã nộp bài — Đúng ${correctCount}/${SAMPLE_EXAM.length} câu`, {
-      description: "Xem giải thích chi tiết ở từng câu hoặc hỏi AI Tutor.",
+    toast.success(`Đã nộp bài — Đúng ${correctCount}/${visibleQuestions.length} câu`, {
+      description: "Xem giải thích chi tiết từng câu hoặc hỏi AI Tutor.",
     });
   };
 
@@ -111,10 +77,18 @@ export default function ExamPlayerPage() {
     setFlags({});
     setEliminated({});
     setSubmitted(false);
-    setSecondsLeft(10 * 60);
+    setSecondsLeft(ETS_OFFICIAL_SAMPLE_META.durationSeconds);
     setIdx(0);
-    toast.info("Đã khởi tạo lại phiên làm bài.");
+    toast.info("Đã khởi tạo lại phiên làm bài ETS Official Sample Test.");
   };
+
+  const partBreakdown = useMemo(() => {
+    return ([5, 6, 7] as const).map((p) => {
+      const list = ETS_OFFICIAL_READING_QUESTIONS.filter((q) => q.part === p);
+      const ok = list.filter((q) => answers[q.id] === q.correct).length;
+      return { part: p, ok, total: list.length };
+    });
+  }, [answers]);
 
   const renderPalette = () => (
     <div className="flex h-full flex-col justify-between rounded-[10px] border border-border bg-surface p-4">
@@ -122,15 +96,41 @@ export default function ExamPlayerPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-900">Danh sách câu hỏi</h2>
           <span className="tabular-nums text-xs text-slate-500">
-            {answeredCount}/{SAMPLE_EXAM.length}
+            {answeredCount}/{visibleQuestions.length}
           </span>
         </div>
 
         <Progress value={progressPct} className="mt-2.5 h-1.5" />
 
-        <div className="mt-4 grid grid-cols-5 gap-2">
-          {SAMPLE_EXAM.map((q, i) => {
-            const isCurrent = i === idx;
+        {/* Part Filter Pills */}
+        <div className="mt-3 grid grid-cols-4 gap-1 rounded-md border border-border bg-canvas p-1">
+          {(
+            [
+              { key: "ALL", label: "All" },
+              { key: 5, label: "P5" },
+              { key: 6, label: "P6" },
+              { key: 7, label: "P7" },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={String(tab.key)}
+              type="button"
+              onClick={() => handleFilterChange(tab.key)}
+              className={cn(
+                "cursor-pointer rounded py-1 text-[11px] font-semibold transition-colors",
+                partFilter === tab.key
+                  ? "bg-surface text-primary shadow-2xs"
+                  : "text-slate-500 hover:text-slate-900"
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-3.5 grid grid-cols-4 gap-2">
+          {visibleQuestions.map((q, i) => {
+            const isCurrent = i === safeIdx;
             const isAnswered = !!answers[q.id];
             const isFlagged = !!flags[q.id];
 
@@ -153,12 +153,12 @@ export default function ExamPlayerPage() {
                   setShowPaletteMobile(false);
                 }}
                 className={cn(
-                  "tabular-nums relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border text-xs font-semibold transition-all",
+                  "tabular-nums relative flex h-9 cursor-pointer items-center justify-center rounded-md border text-xs font-semibold transition-all",
                   cellStyle,
                   isCurrent && "ring-2 ring-primary ring-offset-1"
                 )}
               >
-                {i + 1}
+                {q.itemNumber}
                 {isFlagged && (
                   <span
                     className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-warning"
@@ -171,7 +171,7 @@ export default function ExamPlayerPage() {
         </div>
 
         {/* Legend */}
-        <div className="mt-5 space-y-1.5 border-t border-border/80 pt-3 text-[11px] text-slate-500">
+        <div className="mt-4 space-y-1.5 border-t border-border/80 pt-3 text-[11px] text-slate-500">
           <div className="flex items-center gap-2">
             <span className="h-3 w-3 rounded border border-primary/50 bg-primary-soft" />
             <span>Đã trả lời</span>
@@ -187,17 +187,39 @@ export default function ExamPlayerPage() {
         </div>
       </div>
 
-      {submitted && (
-        <div className="mt-4 rounded-lg border border-border bg-canvas p-3 text-xs">
-          <div className="font-semibold text-slate-900">Tổng kết nhanh</div>
-          <div className="tabular-nums mt-1 text-lg font-bold text-correct">
-            {correctCount} / {SAMPLE_EXAM.length} đúng
+      <div className="mt-4 space-y-3">
+        {submitted && (
+          <div className="rounded-lg border border-border bg-canvas p-3 text-xs">
+            <div className="font-semibold text-slate-900">Kết quả theo Part</div>
+            <div className="tabular-nums mt-1 text-lg font-bold text-correct">
+              {correctCount} / {visibleQuestions.length} đúng
+            </div>
+            <div className="mt-2 space-y-1 text-[11px] text-slate-600">
+              {partBreakdown.map((b) => (
+                <div key={b.part} className="flex justify-between">
+                  <span>Part {b.part}</span>
+                  <span className="tabular-nums font-semibold">
+                    {b.ok}/{b.total}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <Button variant="outline" size="sm" onClick={handleReset} className="mt-3 w-full">
+              Làm lại đề này
+            </Button>
           </div>
-          <Button variant="outline" size="sm" onClick={handleReset} className="mt-2.5 w-full">
-            Làm lại bài này
-          </Button>
-        </div>
-      )}
+        )}
+
+        <a
+          href={ETS_OFFICIAL_SAMPLE_META.sourceUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="flex items-center justify-between rounded-md border border-border bg-canvas px-2.5 py-2 text-[11px] text-slate-500 transition-colors hover:border-primary/40 hover:text-primary"
+        >
+          <span>Nguồn: ETS Sample Test</span>
+          <ExternalLink className="h-3 w-3" />
+        </a>
+      </div>
     </div>
   );
 
@@ -205,7 +227,7 @@ export default function ExamPlayerPage() {
     <div className="flex min-h-screen flex-col bg-canvas text-foreground lg:h-screen lg:overflow-hidden">
       {/* Focus-First TopBar (64px) */}
       <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-border bg-surface px-4 sm:px-6">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex min-w-0 items-center gap-3">
           <Button variant="outline" size="sm" asChild>
             <Link href="/dashboard">
               <ArrowLeft className="h-4 w-4" />
@@ -214,10 +236,10 @@ export default function ExamPlayerPage() {
           </Button>
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold text-slate-950 sm:text-[15px]">
-              Mini Mock Test · Reading Part 5 &amp; 7
+              {ETS_OFFICIAL_SAMPLE_META.title}
             </div>
             <div className="text-xs text-slate-500">
-              Câu {idx + 1} / {SAMPLE_EXAM.length} · Part {current.part}
+              Câu {current.itemNumber} ({safeIdx + 1}/{visibleQuestions.length}) · Part {current.part}
             </div>
           </div>
         </div>
@@ -247,11 +269,11 @@ export default function ExamPlayerPage() {
 
           {!submitted ? (
             <Button size="sm" onClick={handleSubmit}>
-              Nộp bài ({answeredCount}/{SAMPLE_EXAM.length})
+              Nộp bài ({answeredCount}/{visibleQuestions.length})
             </Button>
           ) : (
             <Badge variant="success" className="px-3 py-1 text-xs">
-              Kết quả: {correctCount}/{SAMPLE_EXAM.length}
+              Kết quả: {correctCount}/{visibleQuestions.length}
             </Badge>
           )}
         </div>
@@ -271,7 +293,7 @@ export default function ExamPlayerPage() {
             current.passage ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"
           )}
         >
-          {/* Left Split-Pane: Reading Passage (Part 6-7) */}
+          {/* Left Split-Pane: Reading Passage (Part 6–7) */}
           {current.passage && (
             <section className="flex flex-col rounded-[10px] border border-border bg-surface lg:min-h-0">
               <div className="flex items-center justify-between border-b border-border/80 px-5 py-3">
@@ -298,7 +320,7 @@ export default function ExamPlayerPage() {
             <div className="flex items-center justify-between border-b border-border/80 px-5 py-3">
               <div className="flex items-center gap-2">
                 <Badge variant="default">
-                  Câu {idx + 1} / {SAMPLE_EXAM.length}
+                  Câu {current.itemNumber} · Part {current.part}
                 </Badge>
                 <span className="font-mono text-xs text-slate-500">{current.tag}</span>
               </div>
@@ -318,7 +340,9 @@ export default function ExamPlayerPage() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-6">
-              <p className="reading-passage mb-6 text-[17px] text-slate-950">{current.text}</p>
+              <p className="reading-passage mb-6 whitespace-pre-line text-[17px] text-slate-950">
+                {current.text}
+              </p>
 
               {/* Option Rows */}
               <div className="flex flex-col gap-2.5">
@@ -416,7 +440,7 @@ export default function ExamPlayerPage() {
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ai">
                       <Sparkles className="h-4 w-4" />
-                      Giải thích chi tiết
+                      Giải thích chi tiết (Đáp án chuẩn ETS: {current.correct})
                     </span>
                     <Badge variant="outline" className="font-mono text-[11px]">
                       {current.tag}
@@ -439,16 +463,16 @@ export default function ExamPlayerPage() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={idx === 0}
-                onClick={() => setIdx((i) => i - 1)}
+                disabled={safeIdx === 0}
+                onClick={() => setIdx((i) => Math.max(0, i - 1))}
               >
                 <ChevronLeft className="h-4 w-4" />
                 Câu trước
               </Button>
               <Button
                 size="sm"
-                disabled={idx === SAMPLE_EXAM.length - 1}
-                onClick={() => setIdx((i) => i + 1)}
+                disabled={safeIdx === visibleQuestions.length - 1}
+                onClick={() => setIdx((i) => Math.min(visibleQuestions.length - 1, i + 1))}
               >
                 Câu tiếp
                 <ChevronRight className="h-4 w-4" />
