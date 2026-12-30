@@ -11,4 +11,3 @@ public class AssessmentServiceApplication {
         SpringApplication.run(AssessmentServiceApplication.class, args);
     }
 }
-

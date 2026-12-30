@@ -134,3 +134,4 @@ async def search_documents(request: SearchRequest) -> dict[str, object]:
             for h in hits
         ],
     }
+

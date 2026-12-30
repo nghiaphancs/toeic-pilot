@@ -76,3 +76,4 @@ def validate_citations(text: str, retrieved: list[RetrievedChunk]) -> tuple[str,
         elif ref.startswith("doc:"):
             cleaned = cleaned.replace(f"[{ref}]", "")
     return cleaned.strip(), accepted
+

@@ -84,3 +84,4 @@ def chunk_text(text: str, *, chunk_size: int = 800, overlap: int = 120) -> list[
             idx += 1
         start += step
     return chunks
+
