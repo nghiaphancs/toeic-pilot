@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AssessmentSubmittedPayload",
+  "type": "object",
+  "required": ["attempt_id", "user_id", "listening_score", "reading_score", "weak_tags"],
+  "properties": {
+    "attempt_id": { "type": "string", "format": "uuid" },
+    "user_id": { "type": "string" },
+    "listening_score": { "type": "integer", "minimum": 5, "maximum": 495 },
+    "reading_score": { "type": "integer", "minimum": 5, "maximum": 495 },
+    "weak_tags": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "wrong_question_ids": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}
+

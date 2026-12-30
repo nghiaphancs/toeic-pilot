@@ -1,0 +1,153 @@
+name: CI - Path-Filtered Build & Test
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      gateway: ${{ steps.resolve.outputs.gateway }}
+      identity: ${{ steps.resolve.outputs.identity }}
+      learning: ${{ steps.resolve.outputs.learning }}
+      assessment: ${{ steps.resolve.outputs.assessment }}
+      ai: ${{ steps.resolve.outputs.ai }}
+      web: ${{ steps.resolve.outputs.web }}
+      infra: ${{ steps.resolve.outputs.infra }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          filters: |
+            ci:
+              - '.github/workflows/ci.yml'
+            gateway:
+              - 'backend/api-gateway/**'
+            identity:
+              - 'backend/identity-service/**'
+            learning:
+              - 'backend/learning-service/**'
+            assessment:
+              - 'backend/assessment-service/**'
+            ai:
+              - 'ai/ai-service/**'
+            web:
+              - 'frontend/web/**'
+            infra:
+              - 'docker-compose.yml'
+              - 'infrastructure/**'
+              - 'contracts/**'
+      - id: resolve
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" || "${{ steps.filter.outputs.ci }}" == "true" ]]; then
+            echo "gateway=true" >> "$GITHUB_OUTPUT"
+            echo "identity=true" >> "$GITHUB_OUTPUT"
+            echo "learning=true" >> "$GITHUB_OUTPUT"
+            echo "assessment=true" >> "$GITHUB_OUTPUT"
+            echo "ai=true" >> "$GITHUB_OUTPUT"
+            echo "web=true" >> "$GITHUB_OUTPUT"
+            echo "infra=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "gateway=${{ steps.filter.outputs.gateway }}" >> "$GITHUB_OUTPUT"
+            echo "identity=${{ steps.filter.outputs.identity }}" >> "$GITHUB_OUTPUT"
+            echo "learning=${{ steps.filter.outputs.learning }}" >> "$GITHUB_OUTPUT"
+            echo "assessment=${{ steps.filter.outputs.assessment }}" >> "$GITHUB_OUTPUT"
+            echo "ai=${{ steps.filter.outputs.ai }}" >> "$GITHUB_OUTPUT"
+            echo "web=${{ steps.filter.outputs.web }}" >> "$GITHUB_OUTPUT"
+            echo "infra=${{ steps.filter.outputs.infra }}" >> "$GITHUB_OUTPUT"
+          fi
+
+  validate-infra:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docker-compose.yml
+        run: |
+          cp .env.example .env
+          docker compose config -q
+          rm -f .env
+      - name: Validate JSON event contracts
+        run: |
+          python3 -c "import glob, json; [json.load(open(f)) for f in glob.glob('contracts/events/*.json')]; print('All event schemas valid JSON.')"
+
+  test-java-services:
+    needs: detect-changes
+    if: |
+      needs.detect-changes.outputs.gateway == 'true' ||
+      needs.detect-changes.outputs.identity == 'true' ||
+      needs.detect-changes.outputs.learning == 'true' ||
+      needs.detect-changes.outputs.assessment == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api-gateway
+            changed: ${{ needs.detect-changes.outputs.gateway }}
+          - service: identity-service
+            changed: ${{ needs.detect-changes.outputs.identity }}
+          - service: learning-service
+            changed: ${{ needs.detect-changes.outputs.learning }}
+          - service: assessment-service
+            changed: ${{ needs.detect-changes.outputs.assessment }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        if: matrix.changed == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/${{ matrix.service }}/pom.xml
+      - name: Build & Test ${{ matrix.service }}
+        if: matrix.changed == 'true'
+        working-directory: backend/${{ matrix.service }}
+        run: mvn -B test
+
+  test-ai-service:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.ai == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: ai/ai-service/requirements.txt
+      - name: Install & Test AI Service
+        working-directory: ai/ai-service
+        run: |
+          pip install -r requirements.txt
+          pytest -q
+
+  build-web:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Typecheck & Build Frontend Web
+        working-directory: frontend/web
+        run: |
+          npm install
+          npx tsc --noEmit
+          npm run build

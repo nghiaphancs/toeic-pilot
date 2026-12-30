@@ -1,0 +1,11 @@
+[
+  {
+    "id": "toeic-p5-001",
+    "part": 5,
+    "focus_tag": "part5.conjunction_preposition",
+    "question": "_______ the heavy rain, the outdoor product launch proceeded on schedule.",
+    "options": ["Although", "Despite", "Because", "Even though"],
+    "expected_answer": "Despite"
+  }
+]
+

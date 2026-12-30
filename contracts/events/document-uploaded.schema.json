@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DocumentUploadedPayload",
+  "type": "object",
+  "required": ["document_id", "user_id", "storage_key", "mime_type", "filename"],
+  "properties": {
+    "document_id": { "type": "string", "format": "uuid" },
+    "user_id": { "type": "string" },
+    "storage_key": { "type": "string" },
+    "mime_type": { "type": "string" },
+    "filename": { "type": "string" },
+    "size_bytes": { "type": "integer", "minimum": 1 }
+  }
+}
+

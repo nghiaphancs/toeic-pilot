@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DocumentProcessedPayload",
+  "type": "object",
+  "required": ["document_id", "user_id", "status"],
+  "properties": {
+    "document_id": { "type": "string", "format": "uuid" },
+    "user_id": { "type": "string" },
+    "status": { "type": "string", "enum": ["COMPLETED", "FAILED"] },
+    "chunk_count": { "type": "integer", "minimum": 0 },
+    "error_message": { "type": "string" }
+  }
+}
+

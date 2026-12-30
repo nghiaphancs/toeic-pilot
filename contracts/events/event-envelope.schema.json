@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://toeic-pilot.local/contracts/events/event-envelope.schema.json",
+  "title": "KafkaEventEnvelope",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "aggregate_id",
+    "occurred_at",
+    "correlation_id",
+    "version",
+    "payload"
+  ],
+  "properties": {
+    "event_id": { "type": "string", "format": "uuid" },
+    "event_type": { "type": "string" },
+    "aggregate_id": { "type": "string" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "correlation_id": { "type": "string" },
+    "version": { "type": "integer", "minimum": 1 },
+    "payload": { "type": "object" }
+  }
+}
+

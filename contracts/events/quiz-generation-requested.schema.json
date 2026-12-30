@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QuizGenerationRequestedPayload",
+  "type": "object",
+  "required": ["job_id", "user_id", "parts", "question_count", "difficulty"],
+  "properties": {
+    "job_id": { "type": "string", "format": "uuid" },
+    "user_id": { "type": "string" },
+    "parts": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 1, "maximum": 7 },
+      "minItems": 1
+    },
+    "focus_tags": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "question_count": { "type": "integer", "minimum": 1, "maximum": 50 },
+    "difficulty": { "type": "string", "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+    "document_ids": {
+      "type": "array",
+      "items": { "type": "string", "format": "uuid" }
+    },
+    "generate_audio": { "type": "boolean", "default": false }
+  }
+}
+
