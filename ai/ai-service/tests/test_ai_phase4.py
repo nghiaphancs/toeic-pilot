@@ -108,3 +108,4 @@ def test_document_upload_search_and_tutor_sse(monkeypatch: pytest.MonkeyPatch, t
     assert quiz.status_code == 200
     assert quiz.json()["approval_status"] == "DRAFT"
     assert len(quiz.json()["questions"]) >= 1
+
