@@ -128,10 +128,10 @@ export default function LandingPage() {
 
           <div className="flex items-center gap-2.5">
             <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
-              <Link href="/admin">Admin</Link>
+              <Link href="/login">Đăng nhập</Link>
             </Button>
             <Button size="sm" asChild>
-              <Link href="/dashboard">Vào học ngay</Link>
+              <Link href="/register">Bắt đầu miễn phí</Link>
             </Button>
           </div>
         </div>
