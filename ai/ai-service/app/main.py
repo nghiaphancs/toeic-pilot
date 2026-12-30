@@ -8,6 +8,7 @@ from fastapi import FastAPI, Response, status
 from prometheus_fastapi_instrumentator import Instrumentator
 import redis.asyncio as aioredis
 
+from app.api.routes.ai_routes import router as ai_router
 from app.core.config import settings
 from app.core.storage import S3CompatibleStorageProvider
 
@@ -41,6 +42,8 @@ app = FastAPI(
     version="0.3.0",
     lifespan=lifespan,
 )
+
+app.include_router(ai_router)
 
 Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
